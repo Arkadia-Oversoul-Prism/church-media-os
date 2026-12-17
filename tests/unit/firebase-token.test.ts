@@ -1,4 +1,4 @@
-import { generateKeyPairSync, sign } from "node:crypto";
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { verifyFirebaseIdToken } from "@/lib/auth/firebase-token";
 
@@ -7,9 +7,9 @@ const now = 1_800_000_000;
 
 function tokenFor(
   privateKey: ReturnType<typeof generateKeyPairSync>["privateKey"],
-  overrides: Record<string, unknown> = {},
+  overrides: Record<string, unknown> = {},\n  kid = "test-key",
 ) {
-  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid: "test-key" })).toString("base64url");
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid })).toString("base64url");
   const payload = Buffer.from(
     JSON.stringify({
       aud: projectId,
@@ -29,19 +29,19 @@ function tokenFor(
 
 function setup() {
   const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const publicKey = keys.publicKey.export({ type: "spki", format: "pem" }).toString();
+  const publicKey = keys.publicKey.export({ type: "spki", format: "pem" }).toString();\n  const kid = randomUUID();
   const fetcher = (async () =>
-    new Response(JSON.stringify({ "test-key": publicKey }), {
+    new Response(JSON.stringify({ [kid]: publicKey }), {
       status: 200,
       headers: { "content-type": "application/json", "cache-control": "public, max-age=60" },
     })) as typeof fetch;
-  return { ...keys, fetcher };
+  return { ...keys, fetcher, kid };
 }
 
 describe("Firebase ID-token verification", () => {
   it("accepts a valid token and returns only the verified identity", async () => {
-    const { privateKey, fetcher } = setup();
-    await expect(verifyFirebaseIdToken(tokenFor(privateKey), projectId, fetcher, now)).resolves.toEqual({
+    const { privateKey, fetcher, kid } = setup();
+    await expect(verifyFirebaseIdToken(tokenFor(privateKey, {}, kid), projectId, fetcher, now)).resolves.toEqual({
       uid: "firebase-uid-one",
       email: "user@example.com",
       exp: now + 3600,
@@ -50,13 +50,13 @@ describe("Firebase ID-token verification", () => {
 
   it("rejects a token issued for a different Firebase project", async () => {
     const { privateKey, fetcher } = setup();
-    const token = tokenFor(privateKey, { aud: "another-project" });
+    const token = tokenFor(privateKey, { aud: "another-project" }, kid);
     await expect(verifyFirebaseIdToken(token, projectId, fetcher, now)).resolves.toBeNull();
   });
 
   it("rejects expired tokens", async () => {
     const { privateKey, fetcher } = setup();
-    const token = tokenFor(privateKey, { exp: now - 120 });
+    const token = tokenFor(privateKey, { exp: now - 120 }, kid);
     await expect(verifyFirebaseIdToken(token, projectId, fetcher, now)).resolves.toBeNull();
   });
 
