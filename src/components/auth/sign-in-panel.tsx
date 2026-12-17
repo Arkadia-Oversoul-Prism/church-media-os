@@ -18,10 +18,12 @@ const DEMO_ROLES = [
 
 export function SignInPanel({
   firebaseConfig,
+  configError,
   demoEnabled,
   demoRequiresCode,
 }: {
   firebaseConfig: FirebaseOptions | null;
+  configError: string | null;
   demoEnabled: boolean;
   demoRequiresCode: boolean;
 }) {
@@ -90,6 +92,8 @@ export function SignInPanel({
     <div className="space-y-6">
       {error ? <Alert tone="error">{error}</Alert> : null}
 
+      {configError ? <Alert tone="error" title="Identity configuration rejected">{configError}</Alert> : null}
+
       {firebaseConfig ? (
         <form onSubmit={handleFirebaseSignIn} className="space-y-4">
           <Field label="Email address" htmlFor="email" required>
@@ -122,7 +126,7 @@ export function SignInPanel({
             Accounts are provisioned by an institution administrator. There is no public registration.
           </p>
         </form>
-      ) : (
+      ) : configError ? null : (
         <Alert tone="warning" title="Firebase Authentication is not configured">
           Set the NEXT_PUBLIC_FIREBASE_* and FIREBASE_* environment variables to enable institutional sign-in. Until
           then, only the isolated demonstration mode below can be used.

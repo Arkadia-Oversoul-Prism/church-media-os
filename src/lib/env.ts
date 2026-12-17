@@ -23,17 +23,65 @@ export const env = {
   s3PublicBaseUrl: () => process.env.S3_PUBLIC_BASE_URL ?? "",
 };
 
-export const publicFirebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "",
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "",
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "",
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "",
+export type FirebasePublicConfig = {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
 };
 
-export const firebaseClientConfigured = () =>
-  Boolean(
-    publicFirebaseConfig.apiKey &&
-      publicFirebaseConfig.authDomain &&
-      publicFirebaseConfig.projectId &&
-      publicFirebaseConfig.appId,
-  );
+export function firebasePublicConfig(): FirebasePublicConfig {
+  return {
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? "",
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? "",
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? "",
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? "",
+  };
+}
+
+export type FirebaseIdentityConfig =
+  | { ok: true; projectId: string; client: FirebasePublicConfig }
+  | {
+      ok: false;
+      code: "server-project-missing" | "client-incomplete" | "project-mismatch" | "auth-domain-mismatch";
+      detail: string;
+    };
+
+/**
+ * The browser SDK and the server verifier must address the same Firebase project.
+ * The server project is authoritative; a client configuration for another project
+ * is rejected rather than silently verified against a different audience.
+ */
+export function firebaseIdentityConfig(): FirebaseIdentityConfig {
+  const serverProjectId = env.firebaseProjectId();
+  if (!serverProjectId) {
+    return { ok: false, code: "server-project-missing", detail: "FIREBASE_PROJECT_ID is not set." };
+  }
+
+  const client = firebasePublicConfig();
+  if (!client.apiKey || !client.authDomain || !client.projectId || !client.appId) {
+    return {
+      ok: false,
+      code: "client-incomplete",
+      detail: "NEXT_PUBLIC_FIREBASE_API_KEY, AUTH_DOMAIN, PROJECT_ID and APP_ID must all be set.",
+    };
+  }
+
+  if (client.projectId !== serverProjectId) {
+    return {
+      ok: false,
+      code: "project-mismatch",
+      detail: `Client project "${client.projectId}" does not match FIREBASE_PROJECT_ID "${serverProjectId}".`,
+    };
+  }
+
+  if (client.authDomain.endsWith(".firebaseapp.com") && client.authDomain !== `${serverProjectId}.firebaseapp.com`) {
+    return {
+      ok: false,
+      code: "auth-domain-mismatch",
+      detail: `Auth domain "${client.authDomain}" does not belong to project "${serverProjectId}".`,
+    };
+  }
+
+  return { ok: true, projectId: serverProjectId, client };
+}

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { env } from "@/lib/env";
+import { firebaseIdentityConfig } from "@/lib/env";
 import { setFirebaseSession } from "@/lib/auth/session";
 import { verifyFirebaseIdToken } from "@/lib/auth/firebase-token";
 
 export async function POST(request: Request) {
-  const projectId = env.firebaseProjectId();
-  if (!projectId) {
+  const config = firebaseIdentityConfig();
+  if (!config.ok) {
+    console.error(`[auth] Firebase identity configuration rejected: ${config.detail}`);
     return NextResponse.json(
-      { error: "Firebase project configuration is missing on this deployment." },
+      { error: "Firebase identity configuration is invalid on this deployment." },
       { status: 503 },
     );
   }
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A Firebase ID token is required." }, { status: 400 });
   }
 
-  const identity = await verifyFirebaseIdToken(idToken, projectId);
+  const identity = await verifyFirebaseIdToken(idToken, config.projectId);
   if (!identity) {
     return NextResponse.json({ error: "That sign-in could not be verified. Try again." }, { status: 401 });
   }
