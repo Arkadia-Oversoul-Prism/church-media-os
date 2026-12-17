@@ -71,8 +71,7 @@ See `.env.example` for the full list. Required in production:
   `church_media_os` (or set `EXPECTED_DB_NAME`). `CHURCH_MEDIA_OS_DATABASE_URL` may be used to
   pin the connection explicitly; it takes precedence over `DATABASE_URL`.
 - `AUTH_SECRET` — signs the session cookie.
-- Firebase Admin: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (or
-  `FIREBASE_SERVICE_ACCOUNT_JSON`).
+- `FIREBASE_PROJECT_ID` — must match the Firebase project used by the client configuration. No Firebase Admin service-account key is required.
 - Firebase client: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`,
   `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`.
 - `APP_URL` — public deployment URL.
