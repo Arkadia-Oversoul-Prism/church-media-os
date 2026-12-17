@@ -1,0 +1,333 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Archive, Download, FileText, Upload } from "lucide-react";
+import { requirePageContext } from "@/lib/auth/context";
+import { can } from "@/lib/auth/policy";
+import { getMediaDetail } from "@/lib/domain/media";
+import { listServiceOptions } from "@/lib/domain/services";
+import {
+  addMediaVersionAction,
+  transitionMediaFormAction,
+  updateMediaMetaAction,
+} from "@/app/actions/media";
+import { ActivityFeed } from "@/components/domain/activity-feed";
+import { StatusPill } from "@/components/domain/status-pill";
+import { ActionForm } from "@/components/forms/action-form";
+import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { formatBytes, formatDateTime, utcToZonedDateInput } from "@/lib/format";
+import { KeyValue } from "@/components/ui/misc";
+import { PageHeader } from "@/components/ui/page-header";
+
+export const metadata: Metadata = { title: "Media asset" };
+
+export default async function MediaDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const ctx = await requirePageContext();
+  const { id } = await params;
+  const asset = await getMediaDetail(ctx, id);
+  if (!asset) notFound();
+
+  const timeZone = ctx.institution.timezone;
+  const services = can(ctx.membership.role, "media.create") ? await listServiceOptions(ctx) : [];
+  const original = asset.versions.find((version) => version.isOriginal) ?? asset.versions[asset.versions.length - 1];
+  const isUploader = asset.uploadedById === ctx.user.id;
+  const canSubmitReview = can(ctx.membership.role, "media.review") || isUploader;
+  const canApprove = can(ctx.membership.role, "media.approve");
+  const canPublish = can(ctx.membership.role, "media.publish");
+  const canArchiveAsset = can(ctx.membership.role, "media.archive");
+
+  const actions: Array<{ to: string; label: string; allowed: boolean; tone: "primary" | "secondary" }> = [
+    { to: "REVIEW", label: "Submit for review", allowed: canSubmitReview, tone: "secondary" },
+    { to: "APPROVED", label: "Approve", allowed: canApprove, tone: "primary" },
+    { to: "PUBLISHED", label: "Publish", allowed: canPublish, tone: "primary" },
+    { to: "ARCHIVED", label: "Archive", allowed: canArchiveAsset, tone: "secondary" },
+  ];
+
+  const allowedTargets: Record<string, string[]> = {
+    ORIGINAL: ["REVIEW", "ARCHIVED"],
+    REVIEW: ["APPROVED", "ARCHIVED"],
+    APPROVED: ["PUBLISHED", "ARCHIVED"],
+    PUBLISHED: ["ARCHIVED"],
+    ARCHIVED: [],
+  };
+
+  const isImage = original?.mimeType.startsWith("image/");
+  const isVideo = original?.mimeType.startsWith("video/");
+  const isAudio = original?.mimeType.startsWith("audio/");
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={`Library · ${asset.mediaType.replaceAll("_", " ").toLowerCase()}`}
+        title={asset.title}
+        description={`${asset.originalFilename} · ${formatBytes(original?.sizeBytes ?? asset.sizeBytes)}`}
+        meta={
+          <>
+            <StatusPill value={asset.lifecycle} />
+            <StatusPill value={asset.publishingStatus} />
+            {asset.isDemo ? <Badge tone="gold">Demonstration data</Badge> : null}
+          </>
+        }
+        actions={
+          <ButtonLink
+            href={`/archive/new?mediaAssetId=${asset.id}${asset.serviceId ? `&serviceId=${asset.serviceId}` : ""}&title=${encodeURIComponent(asset.title)}`}
+            variant="secondary"
+            size="sm"
+          >
+            <Archive className="h-4 w-4" /> Archive record
+          </ButtonLink>
+        }
+      />
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="space-y-6 xl:col-span-2">
+          <Card>
+            <CardHeader title="Preview" description="The original file, served through an authorised route." />
+            <CardBody>
+              {original ? (
+                <div className="overflow-hidden rounded-lg border border-line bg-ivory-100">
+                  {isImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`/api/files/${original.id}`}
+                      alt={asset.title}
+                      className="max-h-[420px] w-full object-contain"
+                    />
+                  ) : isVideo ? (
+                    <video controls className="max-h-[420px] w-full" src={`/api/files/${original.id}`} />
+                  ) : isAudio ? (
+                    <div className="p-6">
+                      <audio controls className="w-full" src={`/api/files/${original.id}`} />
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-ink-muted">
+                      <FileText className="h-8 w-8 text-gold-600" />
+                      <p className="text-sm">This file type has no inline preview.</p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-ink-muted">No file version is attached to this record.</p>
+              )}
+              {original ? (
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+                  <span>{original.filename}</span>
+                  <span>{formatBytes(original.sizeBytes)}</span>
+                  <span className="font-mono">sha256 {original.checksum.slice(0, 16)}…</span>
+                  <a
+                    href={`/api/files/${original.id}`}
+                    className="inline-flex items-center gap-1 underline decoration-gold underline-offset-4"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download original
+                  </a>
+                </div>
+              ) : null}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Lifecycle" description="ORIGINAL → REVIEW → APPROVED → PUBLISHED → ARCHIVED" />
+            <CardBody className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                {actions
+                  .filter((action) => allowedTargets[asset.lifecycle]?.includes(action.to))
+                  .map((action) =>
+                    action.allowed ? (
+                      <form key={action.to} action={transitionMediaFormAction}>
+                        <input type="hidden" name="mediaAssetId" value={asset.id} />
+                        <input type="hidden" name="to" value={action.to} />
+                        <button
+                          type="submit"
+                          className={
+                            action.tone === "primary"
+                              ? "rounded-lg bg-midnight px-3 py-2 text-xs font-medium text-ivory-50 hover:bg-midnight-800"
+                              : "rounded-lg border border-line bg-white px-3 py-2 text-xs font-medium text-midnight hover:border-gold"
+                          }
+                        >
+                          {action.label}
+                        </button>
+                      </form>
+                    ) : (
+                      <span
+                        key={action.to}
+                        className="rounded-lg border border-dashed border-line px-3 py-2 text-xs text-ink-soft"
+                        title="Your role cannot perform this transition"
+                      >
+                        {action.label} (restricted)
+                      </span>
+                    ),
+                  )}
+                {allowedTargets[asset.lifecycle].length === 0 ? (
+                  <p className="text-sm text-ink-muted">This asset is archived; no further transitions are available.</p>
+                ) : null}
+              </div>
+              <p className="text-xs text-ink-soft">
+                Approval records the approver and time. Publishing records the publication time. Archiving preserves
+                every version and file.
+              </p>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Versions" description="Originals are immutable. Edited files are added as new versions." />
+            <ul className="divide-y divide-line/70">
+              {asset.versions.map((version) => (
+                <li key={version.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">
+                      Version {version.versionNumber}
+                      {version.isOriginal ? (
+                        <span className="ml-2 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-label text-gold-700">
+                          Original
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="truncate text-xs text-ink-muted">
+                      {version.filename} · {formatBytes(version.sizeBytes)} · {version.createdBy.displayName} ·{" "}
+                      {formatDateTime(version.createdAt, timeZone)}
+                    </p>
+                    {version.note ? <p className="mt-0.5 text-xs text-ink-soft">{version.note}</p> : null}
+                  </div>
+                  <a
+                    href={`/api/files/${version.id}`}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-midnight underline decoration-gold underline-offset-4"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Download
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {can(ctx.membership.role, "media.create") ? (
+              <details className="border-t border-line/70 px-5 py-3">
+                <summary className="cursor-pointer text-sm font-medium text-midnight">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Upload className="h-4 w-4" /> Add a new version
+                  </span>
+                </summary>
+                <ActionForm action={addMediaVersionAction} submitLabel="Upload version" size="sm" compact className="mt-4" resetOnSuccess>
+                  <input type="hidden" name="mediaAssetId" value={asset.id} />
+                  <Field label="File" htmlFor="version-file" required>
+                    <Input id="version-file" name="file" type="file" required className="py-2" />
+                  </Field>
+                  <Field label="Version note" htmlFor="version-note">
+                    <Input id="version-note" name="note" placeholder="Colour graded, audio normalised" />
+                  </Field>
+                </ActionForm>
+              </details>
+            ) : null}
+          </Card>
+
+          {can(ctx.membership.role, "media.create") ? (
+            <Card>
+              <CardHeader title="Edit metadata" description="Metadata changes do not alter stored files." />
+              <CardBody>
+                <ActionForm action={updateMediaMetaAction} submitLabel="Save metadata" size="sm" variant="secondary">
+                  <input type="hidden" name="mediaAssetId" value={asset.id} />
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <Field label="Title" htmlFor="edit-title" required className="md:col-span-2">
+                      <Input id="edit-title" name="title" defaultValue={asset.title} required />
+                    </Field>
+                    <Field label="Service" htmlFor="edit-service">
+                      <Select id="edit-service" name="serviceId" defaultValue={asset.serviceId ?? ""}>
+                        <option value="">No service</option>
+                        {services.map((service) => (
+                          <option key={service.id} value={service.id}>
+                            {service.title}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="Event date" htmlFor="edit-eventDate">
+                      <Input
+                        id="edit-eventDate"
+                        name="eventDate"
+                        type="date"
+                        defaultValue={asset.eventDate ? utcToZonedDateInput(asset.eventDate, timeZone) : ""}
+                      />
+                    </Field>
+                    <Field label="Tags" htmlFor="edit-tags" className="md:col-span-2">
+                      <Input id="edit-tags" name="tags" defaultValue={asset.tags.join(", ")} />
+                    </Field>
+                    <Field label="Description" htmlFor="edit-description" className="md:col-span-2">
+                      <Textarea id="edit-description" name="description" defaultValue={asset.description ?? ""} />
+                    </Field>
+                  </div>
+                </ActionForm>
+              </CardBody>
+            </Card>
+          ) : null}
+        </div>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Details" />
+            <CardBody>
+              <dl className="divide-y divide-line/70">
+                <KeyValue label="Media type">{asset.mediaType.replaceAll("_", " ").toLowerCase()}</KeyValue>
+                <KeyValue label="Service">
+                  {asset.service ? (
+                    <Link href={`/services/${asset.service.id}`} className="underline decoration-gold underline-offset-4">
+                      {asset.service.title}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </KeyValue>
+                <KeyValue label="Event date">
+                  {asset.eventDate ? formatDateTime(asset.eventDate, timeZone) : "—"}
+                </KeyValue>
+                <KeyValue label="Uploaded by">{asset.uploadedBy.displayName}</KeyValue>
+                <KeyValue label="Approved by">
+                  {asset.approvedBy ? `${asset.approvedBy.displayName} · ${asset.approvedAt ? formatDateTime(asset.approvedAt, timeZone) : ""}` : "—"}
+                </KeyValue>
+                <KeyValue label="Published">
+                  {asset.publishedAt ? formatDateTime(asset.publishedAt, timeZone) : "—"}
+                </KeyValue>
+                <KeyValue label="Tags">{asset.tags.length > 0 ? asset.tags.join(", ") : "—"}</KeyValue>
+                <KeyValue label="Description">{asset.description ?? "—"}</KeyValue>
+              </dl>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Archive links" description="Institutional records referencing this asset." />
+            <CardBody>
+              {asset.archives.length === 0 ? (
+                <p className="text-sm text-ink-muted">No archive record references this asset yet.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {asset.archives.map((record) => (
+                    <li key={record.id}>
+                      <Link href={`/archive/${record.id}`} className="text-sm text-ink underline decoration-gold underline-offset-4">
+                        {record.title}
+                      </Link>
+                      <span className="ml-2 font-mono text-[11px] text-ink-soft">{record.referenceCode}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Activity" />
+            <CardBody>
+              <ActivityFeed
+                events={asset.activity.map((event) => ({
+                  id: event.id,
+                  actorName: event.actorName,
+                  action: event.action,
+                  summary: event.summary,
+                  createdAt: event.createdAt,
+                }))}
+              />
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
