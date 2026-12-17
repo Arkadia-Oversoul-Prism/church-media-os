@@ -15,6 +15,7 @@ NGN, Africa/Lagos). Institution details are configuration, not business logic.
 - Prisma 6 with PostgreSQL (dedicated Neon project)
 - Zod validation on every write, server-side authorization on every query and mutation
 - Firebase Authentication (client SDK) with server-side Firebase ID-token verification using Google's public signing certificates
+- Identity is the Arkadia Sovereign ID Firebase project (`arkadia-2d4a7`); institutional authorization stays in this application's database
 - Vercel deployment
 
 ## Routes
@@ -71,9 +72,12 @@ See `.env.example` for the full list. Required in production:
   `church_media_os` (or set `EXPECTED_DB_NAME`). `CHURCH_MEDIA_OS_DATABASE_URL` may be used to
   pin the connection explicitly; it takes precedence over `DATABASE_URL`.
 - `AUTH_SECRET` — signs the session cookie.
-- `FIREBASE_PROJECT_ID` — must match the Firebase project used by the client configuration. No Firebase Admin service-account key is required.
+- `FIREBASE_PROJECT_ID` — must match the Firebase project used by the client configuration
+  (`arkadia-2d4a7` for the Arkadia Sovereign ID integration). No Firebase Admin service-account
+  key is required.
 - Firebase client: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`,
-  `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`.
+  `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` — the same project;
+  `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=arkadia-2d4a7.firebaseapp.com`.
 - `APP_URL` — public deployment URL.
 - `STORAGE_DRIVER=s3` plus `S3_*` values for durable uploads.
 - `INSTITUTION_SETUP_SECRET` — 16+ characters, only needed for the one-time bootstrap.
@@ -108,6 +112,41 @@ activity history.
 
 To reset a local database only, drop and recreate it manually and re-run `npm run db:migrate`
 and `npm run db:seed`. Never reset a remote database.
+
+## Identity provider (Arkadia Sovereign ID)
+
+Church Media OS signs users in with the same Firebase project as Arkadia Sovereign ID, so an
+existing Arkadia account is used directly: no second account, no password change, no OIDC/SAML
+broker.
+
+| Setting | Value |
+| --- | --- |
+| Firebase project | `arkadia-2d4a7` |
+| Auth domain | `arkadia-2d4a7.firebaseapp.com` |
+| Sign-in method | Email/password — the provider the Arkadia console uses |
+| Server verifier | RS256 against Google's public certificates; `aud` and `iss` pinned to `arkadia-2d4a7` |
+
+Evidence, read-only on 2026-12-17:
+
+- The canonical Render origin `https://arkadia-qzu4.onrender.com` serves a runtime-injected
+  `/firebase-config.js` whose `projectId` is `arkadia-2d4a7` and `authDomain` is
+  `arkadia-2d4a7.firebaseapp.com`. Its `/api/version` reports
+  `canonical_deployment: one_reconciled_deployment` and `revision_conflict: false`.
+- Arkadia's `entrypoint.sh` writes that file from `VITE_FIREBASE_*` at container start;
+  `web/arkadia_console/src/lib/firebase.ts` consumes it.
+- `tests/production/firebase_harness.py` pins `DEFAULT_FIREBASE_PROJECT_ID = "arkadia-2d4a7"`.
+- `docs/control-plane/evidence/arkadia-one-console-walkthrough-01/EVIDENCE.md` records the same
+  project for the live console and shows the provider rejecting an invalid credential.
+
+Shared identity is not shared authorization. Church Media OS resolves the user by verified
+Firebase UID, then reads institution, department and role only from its own PostgreSQL
+membership records. A valid Arkadia token without a membership lands on `/access-pending`.
+
+The browser project (`NEXT_PUBLIC_FIREBASE_PROJECT_ID`) and the server project
+(`FIREBASE_PROJECT_ID`) must identify the same project. `firebaseIdentityConfig()` rejects a
+mismatch, an incomplete client configuration, or an `authDomain` that belongs to another
+project, and the session endpoint answers 503 instead of verifying a token against a different
+audience. No Firebase Admin service-account key is used.
 
 ## Authentication and authorization
 
@@ -144,12 +183,20 @@ rules, media versions and lifecycle, task assignment, archive uniqueness and das
 ## Deployment (Vercel)
 
 1. Create a dedicated Neon project/database named with `church_media_os`.
-2. Import this repository into Vercel and set the environment variables above.
-3. Run `npm run db:migrate` against the Neon database from a trusted machine or CI step.
-4. Deploy. `vercel.json` uses `npm run build` (which runs `prisma generate`).
-5. Sign in with Firebase, then visit `/setup` with the setup secret to create the institution
-   once and become its owner.
-6. Run `npm run db:seed` only if you want demonstration data in that environment.
+2. Import this repository into Vercel and set the environment variables above. Use the Arkadia
+   Sovereign ID values: `FIREBASE_PROJECT_ID=arkadia-2d4a7`,
+   `NEXT_PUBLIC_FIREBASE_PROJECT_ID=arkadia-2d4a7`,
+   `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=arkadia-2d4a7.firebaseapp.com`, plus the web API key and
+   app ID from the Firebase console.
+3. In Firebase Console → Authentication → Settings → Authorized domains, add the Vercel
+   production domain and each preview domain you intend to use. This is a console action that
+   cannot be performed from the repository, and sign-in fails on an unauthorized domain. Confirm
+   the Email/Password provider is enabled (it already is for Arkadia).
+4. Run `npm run db:migrate` against the Neon database from a trusted machine or CI step.
+5. Deploy. `vercel.json` uses `npm run build` (which runs `prisma generate`).
+6. Sign in with an existing Arkadia account, then visit `/setup` with the setup secret to create
+   the institution once and become its owner.
+7. Run `npm run db:seed` only if you want demonstration data in that environment.
 
 Storage note: Vercel's filesystem is ephemeral. Use `STORAGE_DRIVER=s3` (AWS S3, Cloudflare R2,
 Backblaze B2 or MinIO). The `local` driver is labelled as demo storage in the UI and must not be
@@ -157,6 +204,9 @@ presented as durable.
 
 ## Known limitations
 
+- Real Arkadia-account sign-in has not been exercised end-to-end from this repository. It requires
+  a deployed domain authorized in the Firebase project plus a real account; the verification is
+  user-operated after deployment.
 - Demonstration sign-in is a local/demo convenience, not a production identity provider.
 - Files are limited to 25 MB and a fixed allow-list of MIME types.
 - Reports cover fixed windows (30/90/365 days) and operational summaries only; there is no

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/context";
 import { demoAccessCodeRequired, demoAuthEnabled } from "@/lib/auth/demo";
-import { firebaseClientConfigured, publicFirebaseConfig } from "@/lib/env";
+import { firebaseIdentityConfig } from "@/lib/env";
 import { SignInPanel } from "@/components/auth/sign-in-panel";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -11,7 +11,14 @@ export default async function SignInPage() {
   const viewer = await getViewer();
   if (viewer) redirect(viewer.membership ? "/overview" : "/access-pending");
 
-  const firebaseEnabled = firebaseClientConfigured();
+  const identityConfig = firebaseIdentityConfig();
+  const configError = identityConfig.ok
+    ? null
+    : identityConfig.code === "client-incomplete"
+      ? null
+      : identityConfig.code === "server-project-missing"
+        ? "Firebase sign-in is disabled: FIREBASE_PROJECT_ID is not set on the server."
+        : "Firebase sign-in is disabled: the browser configuration and the server verifier do not identify the same Firebase project.";
 
   return (
     <main className="min-h-screen lg:grid lg:grid-cols-[1.1fr_1fr]">
@@ -67,7 +74,8 @@ export default async function SignInPage() {
           </p>
           <div className="mt-8">
             <SignInPanel
-              firebaseConfig={firebaseEnabled ? publicFirebaseConfig : null}
+              firebaseConfig={identityConfig.ok ? identityConfig.client : null}
+              configError={configError}
               demoEnabled={demoAuthEnabled()}
               demoRequiresCode={demoAccessCodeRequired()}
             />

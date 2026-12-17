@@ -62,6 +62,28 @@ describe("Firebase ID-token verification", () => {
     await expect(verifyFirebaseIdToken(token, projectId, fetcher, now)).resolves.toBeNull();
   });
 
+  it("rejects a token whose issuer does not match the audience project", async () => {
+    const { privateKey, fetcher, kid } = setup();
+    const token = tokenFor(privateKey, kid, { iss: "https://securetoken.google.com/another-project" });
+    await expect(verifyFirebaseIdToken(token, projectId, fetcher, now)).resolves.toBeNull();
+  });
+
+  it("rejects tokens issued in the future", async () => {
+    const { privateKey, fetcher, kid } = setup();
+    const token = tokenFor(privateKey, kid, { iat: now + 600 });
+    await expect(verifyFirebaseIdToken(token, projectId, fetcher, now)).resolves.toBeNull();
+  });
+
+  it("rejects tokens without a valid authentication time", async () => {
+    const { privateKey, fetcher, kid } = setup();
+    await expect(
+      verifyFirebaseIdToken(tokenFor(privateKey, kid, { auth_time: now + 600 }), projectId, fetcher, now),
+    ).resolves.toBeNull();
+    await expect(
+      verifyFirebaseIdToken(tokenFor(privateKey, kid, { auth_time: undefined }), projectId, fetcher, now),
+    ).resolves.toBeNull();
+  });
+
   it("rejects a token with a forged signature", async () => {
     const trusted = setup();
     const attacker = setup();
