@@ -1,0 +1,53 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Archive,
+  BarChart3,
+  CalendarDays,
+  Images,
+  LayoutDashboard,
+  ListChecks,
+  Settings,
+  Users,
+  Video,
+} from "lucide-react";
+
+export type NavItem = {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: LucideIcon;
+};
+
+export type NavGroup = {
+  label: string;
+  items: NavItem[];
+};
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: "Operations",
+    items: [
+      { href: "/overview", label: "Overview", shortLabel: "Overview", icon: LayoutDashboard },
+      { href: "/services", label: "Services", shortLabel: "Services", icon: CalendarDays },
+      { href: "/production", label: "Production", shortLabel: "Production", icon: ListChecks },
+      { href: "/equipment", label: "Equipment", shortLabel: "Equipment", icon: Video },
+      { href: "/volunteers", label: "Volunteers", shortLabel: "Volunteers", icon: Users },
+    ],
+  },
+  {
+    label: "Library",
+    items: [
+      { href: "/media", label: "Media Library", shortLabel: "Media", icon: Images },
+      { href: "/archive", label: "Institutional Archive", shortLabel: "Archive", icon: Archive },
+    ],
+  },
+  {
+    label: "Insight",
+    items: [
+      { href: "/reports", label: "Reports", shortLabel: "Reports", icon: BarChart3 },
+      { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
+    ],
+  },
+];
+
+export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);

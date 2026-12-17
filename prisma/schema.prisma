@@ -1,0 +1,673 @@
+// Church Media OS — institutional media operations schema.
+// Every institutional record carries institutionId; queries always scope by it.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleKey {
+  OWNER
+  ADMIN
+  DEPARTMENT_LEAD
+  VOLUNTEER
+  VIEWER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum ServiceStatus {
+  PLANNED
+  PREPARING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum EquipmentCondition {
+  GOOD
+  FAIR
+  NEEDS_REPAIR
+  RETIRED
+}
+
+enum CustodyStatus {
+  AVAILABLE
+  CHECKED_OUT
+}
+
+enum MaintenanceStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  EXPERIENCED
+  LEAD
+}
+
+enum Availability {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  ON_CALL
+  UNAVAILABLE
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  CONFIRMED
+  DECLINED
+  COMPLETED
+}
+
+enum TrainingStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum MediaLifecycle {
+  ORIGINAL
+  REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PublishingStatus {
+  UNPUBLISHED
+  SCHEDULED
+  PUBLISHED
+  WITHDRAWN
+}
+
+enum MediaType {
+  PHOTO
+  VIDEO
+  AUDIO
+  GRAPHIC
+  DOCUMENT
+  LIVESTREAM_RECORDING
+}
+
+enum ArchiveCategory {
+  SERVICE
+  PROGRAMME
+  SERMON_RECORDING
+  PUBLICATION
+  MEDIA_ASSET
+  TECHNICAL_REPORT
+  POLICY_MANUAL
+  DECISION
+  OTHER
+}
+
+model Institution {
+  id              String    @id @default(uuid()) @db.Uuid
+  slug            String    @unique
+  name            String
+  location        String
+  country         String    @default("Nigeria")
+  departmentName  String    @default("Media")
+  currency        String    @default("NGN")
+  timezone        String    @default("Africa/Lagos")
+  isDemo          Boolean   @default(false)
+  setupCompleteAt DateTime?
+  settings        Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  roles              Role[]
+  departments        Department[]
+  memberships        Membership[]
+  users              User[]
+  services           Service[]
+  tasks              ProductionTask[]
+  equipment          Equipment[]
+  volunteers         VolunteerProfile[]
+  mediaAssets        MediaAsset[]
+  archives           ArchiveRecord[]
+  incidents          Incident[]
+  activity           ActivityEvent[]
+  equipmentCustodies EquipmentCustody[]
+  maintenanceRecords MaintenanceRecord[]
+}
+
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  firebaseUid         String    @unique
+  email               String    @unique
+  displayName         String
+  activeInstitutionId String?   @db.Uuid
+  lastSeenAt          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  activeInstitution Institution?        @relation(fields: [activeInstitutionId], references: [id], onDelete: SetNull)
+  memberships       Membership[]
+  volunteerProfiles VolunteerProfile[]
+  createdServices   Service[]           @relation("ServiceCreatedBy")
+  createdTasks      ProductionTask[]    @relation("TaskCreatedBy")
+  taskNotes         TaskNote[]
+  uploadedMedia     MediaAsset[]        @relation("MediaUploadedBy")
+  approvedMedia     MediaAsset[]        @relation("MediaApprovedBy")
+  mediaVersions     MediaVersion[]
+  createdArchives   ArchiveRecord[]
+  custodyEvents     EquipmentCustody[]  @relation("CustodyCheckedOutBy")
+  returnedCustody   EquipmentCustody[]  @relation("CustodyReturnedBy")
+  maintenance       MaintenanceRecord[]
+  reportedIncidents Incident[]
+  activityEvents    ActivityEvent[]
+  serviceNotes      ServiceNote[]
+
+  @@index([activeInstitutionId])
+}
+
+model Role {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  key           RoleKey
+  name          String
+  description   String?
+  isSystem      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  institution Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([institutionId, key])
+  @@index([institutionId])
+}
+
+model Membership {
+  id            String           @id @default(uuid()) @db.Uuid
+  institutionId String           @db.Uuid
+  userId        String           @db.Uuid
+  roleId        String           @db.Uuid
+  departmentId  String?          @db.Uuid
+  status        MembershipStatus @default(ACTIVE)
+  title         String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  institution Institution      @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  department  Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  tasks       ProductionTask[] @relation("TaskAssignee")
+
+  @@unique([institutionId, userId])
+  @@index([institutionId, status])
+  @@index([roleId])
+}
+
+model Department {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  name          String
+  slug          String
+  description   String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+  services    Service[]
+  tasks       ProductionTask[]
+  equipment   Equipment[]
+  volunteers  VolunteerProfile[]
+  media       MediaAsset[]
+
+  @@unique([institutionId, slug])
+  @@index([institutionId])
+}
+
+model Service {
+  id            String        @id @default(uuid()) @db.Uuid
+  institutionId String        @db.Uuid
+  departmentId  String?       @db.Uuid
+  title         String
+  description   String?
+  startsAt      DateTime
+  endsAt        DateTime?
+  venue         String
+  status        ServiceStatus @default(PLANNED)
+  notes         String?
+  createdById   String?       @db.Uuid
+  isDemo        Boolean       @default(false)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  institution  Institution         @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  department   Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  createdBy    User?               @relation("ServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  tasks        ProductionTask[]
+  assignments  ServiceAssignment[]
+  equipment    ServiceEquipment[]
+  media        MediaAsset[]
+  incidents    Incident[]
+  archives     ArchiveRecord[]
+  custody      EquipmentCustody[]
+  serviceNotes ServiceNote[]
+
+  @@index([institutionId, startsAt])
+  @@index([institutionId, status])
+  @@index([departmentId])
+}
+
+model ServiceNote {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  serviceId     String   @db.Uuid
+  authorId      String?  @db.Uuid
+  body          String
+  createdAt     DateTime @default(now())
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([serviceId, createdAt])
+  @@index([institutionId])
+}
+
+model ProductionTask {
+  id                   String       @id @default(uuid()) @db.Uuid
+  institutionId        String       @db.Uuid
+  serviceId            String?      @db.Uuid
+  departmentId         String?      @db.Uuid
+  title                String
+  description          String?
+  status               TaskStatus   @default(TODO)
+  priority             TaskPriority @default(NORMAL)
+  dueAt                DateTime?
+  assigneeMembershipId String?      @db.Uuid
+  assigneeVolunteerId  String?      @db.Uuid
+  createdById          String?      @db.Uuid
+  notes                String?
+  completionNotes      String?
+  completedAt          DateTime?
+  isDemo               Boolean      @default(false)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  institution        Institution       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  service            Service?          @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  department         Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  assigneeMembership Membership?       @relation("TaskAssignee", fields: [assigneeMembershipId], references: [id], onDelete: SetNull)
+  assigneeVolunteer  VolunteerProfile? @relation(fields: [assigneeVolunteerId], references: [id], onDelete: SetNull)
+  createdBy          User?             @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  notesHistory       TaskNote[]
+
+  @@index([institutionId, status])
+  @@index([serviceId])
+  @@index([departmentId])
+  @@index([assigneeMembershipId])
+}
+
+model TaskNote {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  taskId        String   @db.Uuid
+  authorId      String?  @db.Uuid
+  body          String
+  createdAt     DateTime @default(now())
+
+  task   ProductionTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+}
+
+model Equipment {
+  id              String             @id @default(uuid()) @db.Uuid
+  institutionId   String             @db.Uuid
+  assetTag        String
+  name            String
+  category        String
+  brand           String?
+  model           String?
+  serialNumber    String?
+  acquiredAt      DateTime?
+  purchaseValue   Decimal?           @db.Decimal(12, 2)
+  condition       EquipmentCondition @default(GOOD)
+  custodyStatus   CustodyStatus      @default(AVAILABLE)
+  departmentId    String?            @db.Uuid
+  storageLocation String?
+  notes           String?
+  isDemo          Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  institution Institution         @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  department  Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  custody     EquipmentCustody[]
+  maintenance MaintenanceRecord[]
+  incidents   Incident[]
+  services    ServiceEquipment[]
+
+  @@unique([institutionId, assetTag])
+  @@unique([institutionId, serialNumber])
+  @@index([institutionId, condition])
+  @@index([institutionId, custodyStatus])
+}
+
+model EquipmentCustody {
+  id             String              @id @default(uuid()) @db.Uuid
+  institutionId  String              @db.Uuid
+  equipmentId    String              @db.Uuid
+  checkedOutById String              @db.Uuid
+  holderName     String?
+  holderContact  String?
+  serviceId      String?             @db.Uuid
+  checkedOutAt   DateTime            @default(now())
+  dueAt          DateTime?
+  returnedAt     DateTime?
+  returnedToId   String?             @db.Uuid
+  conditionOut   EquipmentCondition?
+  conditionIn    EquipmentCondition?
+  notes          String?
+
+  institution  Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  equipment    Equipment   @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  checkedOutBy User        @relation("CustodyCheckedOutBy", fields: [checkedOutById], references: [id], onDelete: Restrict)
+  returnedTo   User?       @relation("CustodyReturnedBy", fields: [returnedToId], references: [id], onDelete: SetNull)
+  service      Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([equipmentId, returnedAt])
+  @@index([institutionId, checkedOutAt])
+}
+
+model MaintenanceRecord {
+  id            String            @id @default(uuid()) @db.Uuid
+  institutionId String            @db.Uuid
+  equipmentId   String            @db.Uuid
+  title         String
+  description   String?
+  status        MaintenanceStatus @default(SCHEDULED)
+  performedAt   DateTime?
+  performedBy   String?
+  cost          Decimal?          @db.Decimal(12, 2)
+  createdById   String?           @db.Uuid
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  equipment   Equipment   @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  createdBy   User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([equipmentId, createdAt])
+}
+
+model Incident {
+  id              String           @id @default(uuid()) @db.Uuid
+  institutionId   String           @db.Uuid
+  equipmentId     String?          @db.Uuid
+  serviceId       String?          @db.Uuid
+  title           String
+  description     String
+  severity        IncidentSeverity @default(MEDIUM)
+  status          IncidentStatus   @default(OPEN)
+  occurredAt      DateTime         @default(now())
+  reportedById    String           @db.Uuid
+  resolvedAt      DateTime?
+  resolutionNotes String?
+  isDemo          Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  equipment   Equipment?  @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  service     Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  reportedBy  User        @relation(fields: [reportedById], references: [id], onDelete: Restrict)
+
+  @@index([institutionId, status])
+  @@index([equipmentId])
+}
+
+model VolunteerProfile {
+  id              String          @id @default(uuid()) @db.Uuid
+  institutionId   String          @db.Uuid
+  userId          String?         @db.Uuid
+  departmentId    String?         @db.Uuid
+  fullName        String
+  email           String?
+  phone           String?
+  experienceLevel ExperienceLevel @default(BEGINNER)
+  availability    Availability    @default(WEEKLY)
+  isActive        Boolean         @default(true)
+  joinedAt        DateTime?
+  mentorshipNotes String?
+  isDemo          Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  institution Institution         @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  user        User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department  Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  skills      VolunteerSkill[]
+  training    TrainingRecord[]
+  assignments ServiceAssignment[]
+  tasks       ProductionTask[]
+
+  @@unique([institutionId, userId])
+  @@index([institutionId, isActive])
+}
+
+model VolunteerSkill {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  volunteerId   String   @db.Uuid
+  name          String
+  level         Int      @default(3)
+  createdAt     DateTime @default(now())
+
+  volunteer VolunteerProfile @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+
+  @@unique([volunteerId, name])
+  @@index([institutionId])
+}
+
+model TrainingRecord {
+  id            String         @id @default(uuid()) @db.Uuid
+  institutionId String         @db.Uuid
+  volunteerId   String         @db.Uuid
+  title         String
+  provider      String?
+  status        TrainingStatus @default(PLANNED)
+  completedAt   DateTime?
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  volunteer VolunteerProfile @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+
+  @@index([volunteerId, createdAt])
+  @@index([institutionId])
+}
+
+model ServiceAssignment {
+  id            String           @id @default(uuid()) @db.Uuid
+  institutionId String           @db.Uuid
+  serviceId     String           @db.Uuid
+  volunteerId   String           @db.Uuid
+  position      String
+  callTime      DateTime?
+  status        AssignmentStatus @default(ASSIGNED)
+  notes         String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  service   Service          @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  volunteer VolunteerProfile @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, volunteerId, position])
+  @@index([institutionId])
+  @@index([volunteerId])
+}
+
+model ServiceEquipment {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  serviceId     String   @db.Uuid
+  equipmentId   String   @db.Uuid
+  note          String?
+  createdAt     DateTime @default(now())
+
+  service   Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, equipmentId])
+  @@index([institutionId])
+}
+
+model MediaAsset {
+  id               String           @id @default(uuid()) @db.Uuid
+  institutionId    String           @db.Uuid
+  serviceId        String?          @db.Uuid
+  departmentId     String?          @db.Uuid
+  title            String
+  originalFilename String
+  mediaType        MediaType
+  description      String?
+  eventDate        DateTime?
+  uploadedById     String           @db.Uuid
+  lifecycle        MediaLifecycle   @default(ORIGINAL)
+  publishingStatus PublishingStatus @default(UNPUBLISHED)
+  tags             String[]         @default([])
+  storageKey       String?
+  checksum         String?
+  sizeBytes        Int?
+  mimeType         String?
+  approvedById     String?          @db.Uuid
+  approvedAt       DateTime?
+  publishedAt      DateTime?
+  archivedAt       DateTime?
+  isDemo           Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  institution Institution     @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  service     Service?        @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  department  Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  uploadedBy  User            @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  approvedBy  User?           @relation("MediaApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  versions    MediaVersion[]
+  archives    ArchiveRecord[]
+
+  @@index([institutionId, lifecycle])
+  @@index([institutionId, createdAt])
+  @@index([serviceId])
+}
+
+model MediaVersion {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  mediaAssetId  String   @db.Uuid
+  versionNumber Int
+  storageKey    String
+  filename      String
+  mimeType      String
+  sizeBytes     Int
+  checksum      String
+  note          String?
+  isOriginal    Boolean  @default(false)
+  createdById   String   @db.Uuid
+  createdAt     DateTime @default(now())
+
+  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  createdBy  User       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([mediaAssetId, versionNumber])
+  @@index([institutionId])
+}
+
+model ArchiveRecord {
+  id            String          @id @default(uuid()) @db.Uuid
+  institutionId String          @db.Uuid
+  title         String
+  description   String?
+  category      ArchiveCategory
+  recordDate    DateTime
+  tags          String[]        @default([])
+  referenceCode String?
+  storageKey    String?
+  filename      String?
+  mimeType      String?
+  sizeBytes     Int?
+  checksum      String?
+  serviceId     String?         @db.Uuid
+  mediaAssetId  String?         @db.Uuid
+  createdById   String          @db.Uuid
+  isDemo        Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  service     Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  mediaAsset  MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  createdBy   User        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([institutionId, referenceCode])
+  @@index([institutionId, category])
+  @@index([institutionId, recordDate])
+}
+
+model ActivityEvent {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  actorId       String?  @db.Uuid
+  actorName     String
+  action        String
+  entityType    String
+  entityId      String?  @db.Uuid
+  summary       String
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  actor       User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, createdAt])
+  @@index([entityType, entityId])
+}
