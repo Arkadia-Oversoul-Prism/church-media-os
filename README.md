@@ -14,7 +14,7 @@ NGN, Africa/Lagos). Institution details are configuration, not business logic.
 - Tailwind CSS with a midnight/ivory/gold design system
 - Prisma 6 with PostgreSQL (dedicated Neon project)
 - Zod validation on every write, server-side authorization on every query and mutation
-- Firebase Authentication (client SDK) with Firebase Admin token verification
+- Firebase Authentication (client SDK) with server-side Firebase ID-token verification using Google's public signing certificates
 - Vercel deployment
 
 ## Routes
