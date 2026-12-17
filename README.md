@@ -111,8 +111,8 @@ and `npm run db:seed`. Never reset a remote database.
 
 ## Authentication and authorization
 
-- Firebase ID tokens are verified server-side with the Firebase Admin SDK; the session cookie is
-  signed and httpOnly.
+- Firebase ID tokens are verified server-side against Google's published RS256 signing certificates, with project audience, issuer, subject and time claims checked. No service-account private key is used.
+- After successful verification, the server issues an eight-hour HMAC-signed, httpOnly, same-site session cookie using `AUTH_SECRET`; invalid signatures and expired sessions fail closed.
 - User identity comes only from the verified token. `institutionId`, `uid`, role and ownership
   values submitted by the client are ignored.
 - Institution context is resolved from the authenticated user's active membership.
