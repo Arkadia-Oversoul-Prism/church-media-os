@@ -22,8 +22,8 @@ function decodeSegment<T>(segment: string): T {
   return JSON.parse(Buffer.from(segment, "base64url").toString("utf8")) as T;
 }
 
-async function getCertificates(fetcher: typeof fetch): Promise<Record<string, string>> {
-  if (certificateCache && certificateCache.expiresAt > Date.now()) {
+async function getCertificates(fetcher: typeof fetch, kid: string): Promise<Record<string, string>> {
+  if (certificateCache && certificateCache.expiresAt > Date.now() && certificateCache.certificates[kid]) {
     return certificateCache.certificates;
   }
 
@@ -71,7 +71,7 @@ export async function verifyFirebaseIdToken(
     if (typeof claims.iat !== "number" || claims.iat > nowSeconds + CLOCK_SKEW_SECONDS) return null;
     if (typeof claims.auth_time !== "number" || claims.auth_time > nowSeconds + CLOCK_SKEW_SECONDS) return null;
 
-    const certificates = await getCertificates(fetcher);
+    const certificates = await getCertificates(fetcher, header.kid);
     const certificate = certificates[header.kid];
     if (!certificate) return null;
 
