@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
-import { firebaseAdminConfigured } from "@/lib/auth/firebase-admin";
+import { env } from "@/lib/env";
 import { setFirebaseSession } from "@/lib/auth/session";
+import { verifyFirebaseIdToken } from "@/lib/auth/firebase-token";
 
 export async function POST(request: Request) {
-  if (!firebaseAdminConfigured()) {
+  const projectId = env.firebaseProjectId();
+  if (!projectId) {
     return NextResponse.json(
-      { error: "Firebase authentication is not configured on this deployment." },
+      { error: "Firebase project configuration is missing on this deployment." },
       { status: 503 },
     );
   }
@@ -22,10 +24,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A Firebase ID token is required." }, { status: 400 });
   }
 
-  try {
-    await setFirebaseSession(idToken);
-  } catch {
+  const identity = await verifyFirebaseIdToken(idToken, projectId);
+  if (!identity) {
     return NextResponse.json({ error: "That sign-in could not be verified. Try again." }, { status: 401 });
+  }
+
+  try {
+    await setFirebaseSession(identity);
+  } catch {
+    return NextResponse.json({ error: "A secure application session could not be created." }, { status: 503 });
   }
 
   return NextResponse.json({ ok: true });
