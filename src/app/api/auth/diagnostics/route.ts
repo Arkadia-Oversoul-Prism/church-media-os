@@ -48,7 +48,7 @@ export async function GET() {
   let prismaClient: typeof import("@/lib/db").prisma | null = null;
   try {
     const selectedUrl = resolveDatabaseUrl();
-    result.databaseConfig.databaseName = new URL(selectedUrl).pathname.replace(/^\\//, "").split("?")[0] || null;
+    result.databaseConfig.databaseName = new URL(selectedUrl).pathname.slice(1).split("?")[0] || null;
 
     // Import lazily: @/lib/db validates the selected database URL at module
     // initialization. A static import would prevent this route from reporting
