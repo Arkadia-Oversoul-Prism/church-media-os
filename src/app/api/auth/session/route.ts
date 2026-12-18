@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { firebaseIdentityConfig } from "@/lib/env";
-import { setFirebaseSession } from "@/lib/auth/session";
+import { createFirebaseSessionCookie } from "@/lib/auth/session";
 import { verifyFirebaseIdToken } from "@/lib/auth/firebase-token";
 
 export async function POST(request: Request) {
@@ -31,10 +31,18 @@ export async function POST(request: Request) {
   }
 
   try {
-    await setFirebaseSession(identity);
+    const response = NextResponse.json({ ok: true });
+    const cookie = createFirebaseSessionCookie(identity);
+    response.cookies.set(cookie.name, cookie.value, cookie.options);
+    console.info("[auth-session] response_cookie_set", {
+      name: cookie.name,
+      httpOnly: cookie.options.httpOnly,
+      secure: cookie.options.secure,
+      sameSite: cookie.options.sameSite,
+      path: cookie.options.path,
+    });
+    return response;
   } catch {
     return NextResponse.json({ error: "A secure application session could not be created." }, { status: 503 });
   }
-
-  return NextResponse.json({ ok: true });
 }

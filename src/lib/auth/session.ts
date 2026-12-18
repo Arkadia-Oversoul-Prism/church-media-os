@@ -74,7 +74,10 @@ function verifyFirebaseSession(value: string): SessionIdentity | null {
 export async function readSession(): Promise<SessionIdentity | null> {
   const store = await cookies();
   const raw = store.get(SESSION_COOKIE)?.value;
-  if (!raw) return null;
+  if (!raw) {
+    console.info("[auth-session] request_cookie_missing");
+    return null;
+  }
 
   if (raw.startsWith(DEMO_PREFIX)) {
     if (!demoAuthEnabled()) return null;
@@ -83,20 +86,28 @@ export async function readSession(): Promise<SessionIdentity | null> {
   }
 
   if (raw.startsWith(FIREBASE_PREFIX)) {
-    return verifyFirebaseSession(raw.slice(FIREBASE_PREFIX.length));
+    const identity = verifyFirebaseSession(raw.slice(FIREBASE_PREFIX.length));
+    console.info("[auth-session] firebase_cookie_verification", { valid: Boolean(identity) });
+    return identity;
   }
 
   return null;
 }
 
-/** Store a short-lived, HttpOnly application session after Firebase ID-token verification. */
+/** Build the short-lived HttpOnly cookie after Firebase ID-token verification. */
+export function createFirebaseSessionCookie(identity: Pick<SessionIdentity, "uid" | "email">) {
+  return {
+    name: SESSION_COOKIE,
+    value: `${FIREBASE_PREFIX}${signFirebaseSession(identity)}`,
+    options: cookieOptions(FIREBASE_SESSION_SECONDS),
+  };
+}
+
+/** Store a short-lived, HttpOnly application session when a response object is unavailable. */
 export async function setFirebaseSession(identity: Pick<SessionIdentity, "uid" | "email">): Promise<void> {
   const store = await cookies();
-  store.set(
-    SESSION_COOKIE,
-    `${FIREBASE_PREFIX}${signFirebaseSession(identity)}`,
-    cookieOptions(FIREBASE_SESSION_SECONDS),
-  );
+  const cookie = createFirebaseSessionCookie(identity);
+  store.set(cookie.name, cookie.value, cookie.options);
 }
 
 export async function setDemoSession(uid: string): Promise<void> {
