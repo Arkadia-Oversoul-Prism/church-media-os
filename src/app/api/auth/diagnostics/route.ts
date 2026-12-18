@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { resolveDatabaseUrl } from "@/lib/db/safety";
 import { env } from "@/lib/env";
-import { readSession, SESSION_COOKIE } from "@/lib/auth/session";
+import { readSession, SESSION_COOKIE, type SessionIdentity } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +59,7 @@ export async function GET() {
   const cookieStore = await cookies();
   result.session.cookiePresent = Boolean(cookieStore.get(SESSION_COOKIE)?.value);
 
-  let identity = null;
+  let identity: SessionIdentity | null = null;
   try {
     identity = await readSession();
     if (identity) {
