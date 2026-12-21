@@ -13,7 +13,18 @@ import {
   updateInstitution,
   updateMembership,
   updatePreferences,
+  updateProfile,
 } from "@/lib/domain/settings";
+
+export async function updateProfileAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const ctx = await requireActionContext();
+    await updateProfile(ctx, formDataToObject(formData));
+    revalidatePath("/settings");
+    revalidatePath("/", "layout");
+    return { message: "Display name updated." };
+  });
+}
 
 export async function updateInstitutionAction(_state: ActionState, formData: FormData): Promise<ActionState> {
   return runAction(async () => {

@@ -1,3 +1,4 @@
+import { humanize } from "@/lib/format";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { Availability } from "@prisma/client";
@@ -15,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { StatTile } from "@/components/ui/stat";
 
 export const metadata: Metadata = { title: "Volunteers" };
 
@@ -37,13 +39,26 @@ export default async function VolunteersPage({
     | "inactive"
     | "all";
 
-  const [volunteers, departments] = await Promise.all([
+  const [volunteers, departments, availabilityCounts, trainingInProgress, upcomingAssignments] = await Promise.all([
     listVolunteers(ctx, { q: params.q?.trim(), departmentId: params.departmentId, availability, active }),
     prisma.department.findMany({
       where: { institutionId: ctx.institution.id, isActive: true },
       orderBy: { name: "asc" },
     }),
+    prisma.volunteerProfile.groupBy({
+      by: ["availability"],
+      where: { institutionId: ctx.institution.id, isActive: true },
+      _count: { _all: true },
+    }),
+    prisma.trainingRecord.count({
+      where: { institutionId: ctx.institution.id, status: { in: ["PLANNED", "IN_PROGRESS"] } },
+    }),
+    prisma.serviceAssignment.count({
+      where: { institutionId: ctx.institution.id, service: { startsAt: { gte: new Date() } } },
+    }),
   ]);
+  const onCall = availabilityCounts.find((row) => row.availability === "ON_CALL")?._count._all ?? 0;
+  const unavailable = availabilityCounts.find((row) => row.availability === "UNAVAILABLE")?._count._all ?? 0;
 
   const canSeeContact = can(ctx.membership.role, "volunteer.update");
 
@@ -55,12 +70,19 @@ export default async function VolunteersPage({
         description="The media team's skills, availability, training and service assignments."
         actions={
           can(ctx.membership.role, "volunteer.create") ? (
-            <ButtonLink href="/volunteers/new" variant="gold" size="sm">
+            <ButtonLink href="/volunteers/new" variant="brass" size="sm">
               <Plus className="h-4 w-4" /> Add volunteer
             </ButtonLink>
           ) : null
         }
       />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatTile label="Volunteers in view" value={volunteers.length} hint={active === "active" ? "Active roster" : "Matching filters"} />
+        <StatTile label="On call" value={onCall} hint={`${unavailable} marked unavailable`} />
+        <StatTile label="Training in progress" value={trainingInProgress} hint="Planned or in progress" tone={trainingInProgress > 0 ? "caution" : "default"} />
+        <StatTile label="Upcoming assignments" value={upcomingAssignments} hint="Across future services" />
+      </div>
 
       <form method="get" className="card mb-5 flex flex-col gap-3 p-4 md:flex-row md:items-end">
         <div className="flex-1">
@@ -92,7 +114,7 @@ export default async function VolunteersPage({
           <Select id="availability" name="availability" defaultValue={availability}>
             {AVAILABILITIES.map((value) => (
               <option key={value} value={value}>
-                {value === "ALL" ? "Any" : value.replaceAll("_", " ").toLowerCase()}
+                {value === "ALL" ? "Any" : humanize(value)}
               </option>
             ))}
           </Select>
@@ -109,7 +131,7 @@ export default async function VolunteersPage({
         </div>
         <button
           type="submit"
-          className="inline-flex h-10 items-center justify-center rounded-lg bg-midnight px-4 text-sm font-medium text-ivory-50 hover:bg-midnight-800"
+          className="inline-flex h-10 items-center justify-center rounded-md bg-forest px-4 text-sm font-medium text-ivory-50 hover:bg-forest-800"
         >
           Apply
         </button>
@@ -123,7 +145,7 @@ export default async function VolunteersPage({
             description="Add the people who serve on the media team so they can be assigned to services and tasks."
             action={
               can(ctx.membership.role, "volunteer.create") ? (
-                <ButtonLink href="/volunteers/new" variant="gold" size="sm">
+                <ButtonLink href="/volunteers/new" variant="brass" size="sm">
                   Add the first volunteer
                 </ButtonLink>
               ) : undefined
@@ -131,34 +153,37 @@ export default async function VolunteersPage({
           />
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {volunteers.map((volunteer) => (
             <Link
               key={volunteer.id}
               href={`/volunteers/${volunteer.id}`}
-              className="card group flex flex-col gap-3 p-4 transition-colors hover:border-gold/60"
+              className="card group flex flex-col gap-3 p-4 transition-colors hover:border-brass/60"
             >
               <div className="flex items-start gap-3">
                 <Avatar name={volunteer.fullName} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate font-display text-lg text-midnight group-hover:underline group-hover:decoration-gold group-hover:underline-offset-4">
+                    <h3 className="truncate font-display text-lg text-forest group-hover:underline group-hover:decoration-brass group-hover:underline-offset-4">
                       {volunteer.fullName}
                     </h3>
-                    {volunteer.isDemo ? <Badge tone="gold">Demo</Badge> : null}
+                    {volunteer.isDemo ? <Badge tone="brass">Demo</Badge> : null}
                   </div>
                   <p className="text-xs text-ink-muted">
-                    {volunteer.department?.name ?? "No department"} · {volunteer.experienceLevel.toLowerCase()}
+                    {volunteer.department?.name ?? "No department"} · {humanize(volunteer.experienceLevel)}
                   </p>
-                  {canSeeContact && (volunteer.email || volunteer.phone) ? (
-                    <p className="mt-1 truncate text-xs text-ink-soft">
-                      {[volunteer.email, volunteer.phone].filter(Boolean).join(" · ")}
-                    </p>
+                  {canSeeContact && volunteer.email ? (
+                    <p className="mt-1 break-all text-xs text-ink-soft">{volunteer.email}</p>
+                  ) : null}
+                  {canSeeContact && volunteer.phone ? (
+                    <p className="break-all text-xs text-ink-soft">{volunteer.phone}</p>
                   ) : null}
                 </div>
                 <span
                   className={`mt-1 h-2 w-2 rounded-full ${volunteer.isActive ? "bg-positive" : "bg-ink-soft/50"}`}
                   title={volunteer.isActive ? "Active" : "Inactive"}
+                  role="img"
+                  aria-label={volunteer.isActive ? "Active" : "Inactive"}
                 />
               </div>
 
@@ -175,7 +200,8 @@ export default async function VolunteersPage({
               </div>
 
               <p className="mt-auto text-[11px] text-ink-soft">
-                {volunteer._count.assignments} assignments · {volunteer._count.training} training records
+                {volunteer._count.assignments} assignment{volunteer._count.assignments === 1 ? "" : "s"} ·{" "}
+                {volunteer._count.training} training record{volunteer._count.training === 1 ? "" : "s"}
               </p>
             </Link>
           ))}

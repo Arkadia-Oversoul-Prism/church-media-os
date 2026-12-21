@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 
 const sans = Inter({
@@ -8,10 +8,11 @@ const sans = Inter({
   display: "swap",
 });
 
-const display = Fraunces({
+const display = Newsreader({
   subsets: ["latin"],
   variable: "--font-display",
   display: "swap",
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -20,11 +21,11 @@ export const metadata: Metadata = {
     template: "%s · Church Media OS",
   },
   description:
-    "An integrated operations system for church media departments: services, production, equipment, volunteers, media and institutional records.",
+    "The operating system for a church media department: services, production, equipment custody, volunteers, media approvals and the institutional archive.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B1220",
+  themeColor: "#123027",
   width: "device-width",
   initialScale: 1,
 };

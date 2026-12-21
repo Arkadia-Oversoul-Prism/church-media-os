@@ -30,7 +30,7 @@ export function ActivityFeed({
         title: event.summary,
         meta: formatRelative(event.createdAt),
         body: <span className="text-xs text-ink-soft">{event.actorName}</span>,
-        tone: event.action.includes("completed") || event.action.includes("approved") ? "gold" : "default",
+        tone: event.action.includes("completed") || event.action.includes("approved") ? "brass" : "default",
       }))}
     />
   );

@@ -24,6 +24,16 @@ export async function getOperationalReports(ctx: AuthContext, days = 90) {
     activeVolunteers,
     mediaApproved,
     mediaPublished,
+    overdueTasks,
+    blockedTasks,
+    unassignedTasks,
+    unconfirmedAssignments,
+    mediaInReview,
+    mediaApprovedWaiting,
+    equipmentNeedsRepair,
+    overdueCustody,
+    maintenanceRecords,
+    completedWithoutArchive,
   ] = await Promise.all([
     prisma.service.findMany({
       where: { institutionId: ctx.institution.id, startsAt: { gte: window.from, lte: window.to } },
@@ -94,7 +104,53 @@ export async function getOperationalReports(ctx: AuthContext, days = 90) {
       where: { institutionId: ctx.institution.id, approvedAt: { gte: window.from, lte: window.to } },
     }),
     prisma.mediaAsset.count({
-      where: { institutionId: ctx.institution.id, publishedAt: { gte: window.from, lte: window.to } },
+      where: {
+        institutionId: ctx.institution.id,
+        publishingStatus: "PUBLISHED",
+        publishedAt: { gte: window.from, lte: window.to },
+      },
+    }),
+    prisma.productionTask.count({
+      where: { institutionId: ctx.institution.id, status: { not: "COMPLETED" }, dueAt: { lt: new Date() } },
+    }),
+    prisma.productionTask.count({ where: { institutionId: ctx.institution.id, status: "BLOCKED" } }),
+    prisma.productionTask.count({
+      where: {
+        institutionId: ctx.institution.id,
+        status: { not: "COMPLETED" },
+        assigneeMembershipId: null,
+        assigneeVolunteerId: null,
+      },
+    }),
+    prisma.serviceAssignment.count({
+      where: { institutionId: ctx.institution.id, service: { startsAt: { gte: new Date() } }, status: "ASSIGNED" },
+    }),
+    prisma.mediaAsset.count({ where: { institutionId: ctx.institution.id, lifecycle: "REVIEW" } }),
+    prisma.mediaAsset.count({ where: { institutionId: ctx.institution.id, lifecycle: "APPROVED" } }),
+    prisma.equipment.count({ where: { institutionId: ctx.institution.id, condition: "NEEDS_REPAIR" } }),
+    prisma.equipmentCustody.count({
+      where: { institutionId: ctx.institution.id, returnedAt: null, dueAt: { lt: new Date() } },
+    }),
+    prisma.maintenanceRecord.findMany({
+      where: { institutionId: ctx.institution.id, createdAt: { gte: window.from, lte: window.to } },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        performedAt: true,
+        cost: true,
+        equipment: { select: { id: true, name: true, assetTag: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 12,
+    }),
+    prisma.service.count({
+      where: {
+        institutionId: ctx.institution.id,
+        status: "COMPLETED",
+        startsAt: { gte: window.from, lte: window.to },
+        archives: { none: {} },
+      },
     }),
   ]);
 
@@ -192,6 +248,36 @@ export async function getOperationalReports(ctx: AuthContext, days = 90) {
       approved: mediaApproved,
       published: mediaPublished,
     },
+    outstanding: {
+      overdueTasks,
+      blockedTasks,
+      unassignedTasks,
+      unconfirmedAssignments,
+      mediaInReview,
+      mediaApprovedWaiting,
+      equipmentNeedsRepair,
+      overdueCustody,
+      completedWithoutArchive,
+    },
+    maintenance: {
+      records: maintenanceRecords.map((record) => ({
+        id: record.id,
+        title: record.title,
+        status: record.status,
+        performedAt: record.performedAt,
+        cost: record.cost === null ? null : Number(record.cost),
+        equipment: record.equipment,
+      })),
+      scheduled: maintenanceRecords.filter((record) => record.status === "SCHEDULED").length,
+      inProgress: maintenanceRecords.filter((record) => record.status === "IN_PROGRESS").length,
+      completed: maintenanceRecords.filter((record) => record.status === "COMPLETED").length,
+      recordedCost: maintenanceRecords.reduce((sum, record) => sum + (record.cost ? Number(record.cost) : 0), 0),
+    },
+    unavailable: [
+      "Attendance, giving and streaming analytics are not collected by Church Media OS.",
+      "Volunteer hours are not tracked; participation is measured by recorded assignments.",
+      "Maintenance cost totals include only records where a cost was entered.",
+    ],
   };
 }
 

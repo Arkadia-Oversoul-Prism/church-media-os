@@ -14,6 +14,7 @@ export type TaskFilters = {
   serviceId?: string;
   departmentId?: string;
   mine?: boolean;
+  overdue?: boolean;
 };
 
 export async function listTasks(ctx: AuthContext, filters: TaskFilters = {}) {
@@ -22,6 +23,10 @@ export async function listTasks(ctx: AuthContext, filters: TaskFilters = {}) {
   if (filters.priority && filters.priority !== "ALL") where.priority = filters.priority;
   if (filters.serviceId) where.serviceId = filters.serviceId;
   if (filters.departmentId) where.departmentId = filters.departmentId;
+  if (filters.overdue) {
+    where.status = { not: "COMPLETED" };
+    where.dueAt = { lt: new Date() };
+  }
 
   if (ctx.membership.role === "VOLUNTEER" || filters.mine) {
     const volunteer = await prisma.volunteerProfile.findFirst({

@@ -10,6 +10,7 @@ import { ActionForm } from "@/components/forms/action-form";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatServiceLabel } from "@/lib/format";
 
 export const metadata: Metadata = { title: "New task" };
 
@@ -43,8 +44,8 @@ export default async function NewTaskPage({
       <Card className="max-w-3xl">
         <CardHeader title="Task details" />
         <CardBody>
-          <ActionForm action={createTaskAction} submitLabel="Create task" pendingLabel="Creating…" variant="gold">
-            <div className="grid gap-4 md:grid-cols-2">
+          <ActionForm action={createTaskAction} submitLabel="Create task" pendingLabel="Creating…" variant="brass">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Task title" htmlFor="title" required className="md:col-span-2">
                 <Input id="title" name="title" placeholder="Run full livestream rehearsal" required />
               </Field>
@@ -53,7 +54,7 @@ export default async function NewTaskPage({
                   <option value="">No service</option>
                   {services.map((service) => (
                     <option key={service.id} value={service.id}>
-                      {service.title}
+                      {formatServiceLabel(service, ctx.institution.timezone)}
                     </option>
                   ))}
                 </Select>

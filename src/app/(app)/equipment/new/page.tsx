@@ -31,8 +31,8 @@ export default async function NewEquipmentPage() {
       <Card className="max-w-3xl">
         <CardHeader title="Equipment record" />
         <CardBody>
-          <ActionForm action={createEquipmentAction} submitLabel="Register equipment" pendingLabel="Registering…" variant="gold">
-            <div className="grid gap-4 md:grid-cols-2">
+          <ActionForm action={createEquipmentAction} submitLabel="Register equipment" pendingLabel="Registering…" variant="brass">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Asset identifier" htmlFor="assetTag" required hint="Unique, e.g. CAM-01 or AUD-03.">
                 <Input id="assetTag" name="assetTag" placeholder="CAM-01" required />
               </Field>

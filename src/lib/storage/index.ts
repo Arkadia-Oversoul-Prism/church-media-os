@@ -73,7 +73,7 @@ export function storageStatus(): StorageStatus {
     driver: "local",
     durable: false,
     message:
-      "Demo storage: files are written to the server filesystem. On Vercel this storage is ephemeral and files will not survive a redeploy.",
+      "Demo storage: files are written to the server filesystem. This storage is ephemeral and files will not survive a redeploy.",
   };
 }
 
