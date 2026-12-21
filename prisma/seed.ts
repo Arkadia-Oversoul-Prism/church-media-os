@@ -10,7 +10,8 @@ import { PrismaClient } from "@prisma/client";
 import { assertSafeDatabaseUrl, resolveDatabaseUrl, UnsafeDatabaseError } from "../src/lib/db/safety";
 import { getStorage } from "../src/lib/storage";
 
-const prisma = new PrismaClient();
+const databaseUrl = resolveDatabaseUrl();
+const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 
 const INSTITUTION_ID = "00000000-0000-4000-8000-000000000002";
 const DEMO_SLUG = "kingdom-life-christian-centre-demo";
@@ -121,8 +122,7 @@ async function storeDemoFile(key: string, data: Buffer, contentType: string) {
 }
 
 async function main() {
-  process.env.DATABASE_URL = resolveDatabaseUrl();
-  const target = assertSafeDatabaseUrl();
+  const target = assertSafeDatabaseUrl(databaseUrl);
   console.log(`[seed] Target database: ${target.databaseName} on ${target.host} (${target.isLocal ? "local" : "remote"})`);
 
   const upcomingDate = nextSunday();
