@@ -13,7 +13,7 @@ import { getStorage } from "../src/lib/storage";
 const prisma = new PrismaClient();
 
 const INSTITUTION_ID = "00000000-0000-4000-8000-000000000001";
-const DEMO_SLUG = "calvary-baptist-samarau-demo";
+const DEMO_SLUG = "kingdom-life-christian-centre-demo";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const LAGOS_OFFSET_MS = 60 * 60 * 1000;
@@ -132,8 +132,9 @@ async function main() {
   const institution = await prisma.institution.upsert({
     where: { id: INSTITUTION_ID },
     update: {
-      name: "Calvary Baptist Church",
-      location: "Samaru, Zaria",
+      slug: DEMO_SLUG,
+      name: "Kingdom Life Christian Centre",
+      location: "Abuja, FCT",
       country: "Nigeria",
       departmentName: "Media",
       currency: "NGN",
@@ -1050,7 +1051,7 @@ async function main() {
       category: "SERVICE" as const,
       recordDate: lagosDate(pastDate, "12:00"),
       tags: ["service", "sunday"],
-      referenceCode: "CBC-2026-014",
+      referenceCode: "KLCC-2026-014",
       serviceId: IDS.services.past,
       mediaAssetId: null,
     },
@@ -1175,6 +1176,197 @@ async function main() {
       create: { ...event, institutionId: institution.id },
     });
   }
+
+
+  // Additional deterministic records for the Kingdom Life Christian Centre sales demo.
+  // createMany + skipDuplicates keeps this extension safe to re-run without touching
+  // any other institution or replacing records already edited in the demo.
+  const demoDepartments = [IDS.departments.media, IDS.departments.sound, IDS.departments.livestream, IDS.departments.photography];
+  const extraVolunteerIds = Array.from({ length: 19 }, (_, i) => id(1000 + i));
+  await prisma.volunteerProfile.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 19 }, (_, i) => ({
+      id: extraVolunteerIds[i],
+      institutionId: institution.id,
+      fullName: [
+        "Naomi Danladi", "Michael Eze", "Favour James", "Samuel Okafor", "Blessing Musa",
+        "Daniel Auta", "Hannah Peter", "Josephine Bello", "Emmanuel Dogo", "Ruth Nwosu",
+        "David Gyang", "Martha Sule", "Caleb Ibrahim", "Esther Luka", "Pauline James",
+        "Joshua Eze", "Grace Audu", "Timothy Nwachukwu", "Sarah Yakubu",
+      ][i],
+      email: `volunteer.${i + 6}@klcc-demo.churchmediaos.app`,
+      phone: `+234 80${String(50000000 + i).slice(0, 8)}`,
+      departmentId: demoDepartments[i % demoDepartments.length],
+      experienceLevel: (["BEGINNER", "INTERMEDIATE", "EXPERIENCED", "LEAD"] as const)[i % 4],
+      availability: (["WEEKLY", "BIWEEKLY", "MONTHLY", "ON_CALL"] as const)[i % 4],
+      joinedAt: new Date(Date.now() - (30 + i * 11) * 86_400_000),
+      mentorshipNotes: [
+        "Paired with a department lead for supervised service rotations.",
+        "Available for scheduled Sunday and midweek assignments.",
+        "Completing practical training before independent duty.",
+        "Experienced volunteer supporting team handovers.",
+      ][i % 4],
+      isActive: i !== 17,
+      isDemo: true,
+    })),
+  });
+
+  const extraEquipmentIds = Array.from({ length: 26 }, (_, i) => id(1100 + i));
+  await prisma.equipment.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 26 }, (_, i) => ({
+      id: extraEquipmentIds[i],
+      institutionId: institution.id,
+      assetTag: `KLCC-MEDIA-${String(i + 10).padStart(3, "0")}`,
+      name: [
+        "Sony FX30 Camera", "Canon EOS R8 Camera", "24–70mm Zoom Lens", "70–200mm Telephoto Lens",
+        "Tripod with Fluid Head", "Wireless Lavalier Kit", "Handheld Wireless Microphone",
+        "Digital Audio Mixer", "Stage Monitor Speaker", "Active PA Speaker", "HDMI Video Switcher",
+        "SDI Distribution Amplifier", "Streaming Workstation", "Backup Streaming Laptop",
+        "Capture Card", "LED Panel Light", "Softbox Lighting Kit", "Camera Battery Set",
+        "V-Mount Battery", "Portable SSD 2TB", "SD Card 256GB", "Audio DI Box",
+        "XLR Cable Set", "In-Ear Monitor System", "Network Router", "UPS Backup Unit",
+      ][i],
+      category: ["Camera", "Audio", "Lighting", "Video", "Accessories"][i % 5],
+      brand: ["Sony", "Canon", "Shure", "Yamaha", "Blackmagic Design", "Aputure"][i % 6],
+      model: `KLCC-${String(i + 1).padStart(2, "0")}`,
+      acquiredAt: new Date(Date.now() - (120 + i * 17) * 86_400_000),
+      condition: (["GOOD", "GOOD", "FAIR", "NEEDS_REPAIR"] as const)[i % 4],
+      custodyStatus: i % 9 === 0 ? "CHECKED_OUT" : "AVAILABLE",
+      departmentId: demoDepartments[i % demoDepartments.length],
+      storageLocation: ["Equipment Room A", "Control Booth", "Sound Store", "Media Office"][i % 4],
+      notes: i % 4 === 3 ? "Flagged for inspection before next major programme." : "Demonstration inventory record; verify condition during routine checks.",
+      isDemo: true,
+    })),
+  });
+
+  const extraServiceIds = Array.from({ length: 9 }, (_, i) => id(1200 + i));
+  await prisma.service.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 9 }, (_, i) => {
+      const start = new Date(Date.now() + (i < 3 ? (i + 1) * 86_400_000 : -(i - 2) * 7 * 86_400_000));
+      start.setHours([8, 10, 17, 18][i % 4], 0, 0, 0);
+      return {
+        id: extraServiceIds[i],
+        institutionId: institution.id,
+        departmentId: IDS.departments.media,
+        title: [
+          "Wednesday Bible Study", "Youth Encounter Night", "Sunday Celebration Service",
+          "Choir and Worship Rehearsal", "Leadership Prayer Summit", "Community Outreach",
+          "Sunday Celebration Service", "Workers Training and Equipping", "Christmas Praise Celebration",
+        ][i],
+        description: [
+          "Midweek teaching and congregational worship with in-room audio support.",
+          "Youth-led worship, testimonies and a short teaching session.",
+          "Full Sunday production with sound, cameras, slides and livestream preparation.",
+        ][i % 3],
+        startsAt: start,
+        endsAt: new Date(start.getTime() + 2 * 60 * 60 * 1000),
+        venue: ["Main Auditorium", "Youth Hall", "Fellowship Centre"][i % 3],
+        status: (["PLANNED", "PREPARING", "COMPLETED", "IN_PROGRESS"] as const)[i % 4],
+        notes: "Demonstration schedule. Team briefing, equipment checks and media handover are recorded in the connected workflows.",
+        createdById: IDS.users.owner,
+        isDemo: true,
+      };
+    }),
+  });
+
+  const allServiceIds = [...Object.values(IDS.services), ...extraServiceIds];
+  const allVolunteerIds = [...Object.values(IDS.volunteers), ...extraVolunteerIds];
+  const extraTaskIds = Array.from({ length: 40 }, (_, i) => id(1300 + i));
+  await prisma.productionTask.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 40 }, (_, i) => ({
+      id: extraTaskIds[i],
+      institutionId: institution.id,
+      serviceId: allServiceIds[i % allServiceIds.length],
+      departmentId: demoDepartments[i % demoDepartments.length],
+      title: [
+        "Confirm camera positions and operator rotation", "Complete front-of-house sound check",
+        "Prepare sermon lower-thirds and scripture slides", "Run livestream connection and backup test",
+        "Charge camera batteries and label media cards", "Inspect wireless microphone channels",
+        "Prepare stage lighting cues", "Brief volunteers on service run-of-show",
+        "Check recording levels and storage capacity", "Export approved event graphics",
+      ][i % 10],
+      description: [
+        "Confirm the assigned operator, equipment and fallback plan with the department lead.",
+        "Complete the checklist, record any issue and update the service readiness status.",
+        "Verify the final asset with the service lead before the production deadline.",
+        "Record completion notes so the next team can follow the handover.",
+      ][i % 4],
+      status: (["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"] as const)[i % 4],
+      priority: (["NORMAL", "HIGH", "LOW", "URGENT"] as const)[i % 4],
+      dueAt: new Date(Date.now() + (i % 7 - 3) * 86_400_000),
+      assigneeVolunteerId: allVolunteerIds[i % allVolunteerIds.length],
+      createdById: IDS.users.lead,
+      notes: i % 4 === 0 ? "Confirm dependencies during the team briefing." : null,
+      completionNotes: i % 4 === 3 ? "Completed and handed over to the service lead." : null,
+      completedAt: i % 4 === 3 ? new Date(Date.now() - i * 3_600_000) : null,
+      isDemo: true,
+    })),
+  });
+
+  await prisma.serviceAssignment.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 24 }, (_, i) => ({
+      id: id(1600 + i),
+      institutionId: institution.id,
+      serviceId: allServiceIds[i % allServiceIds.length],
+      volunteerId: allVolunteerIds[(i * 3) % allVolunteerIds.length],
+      position: ["Camera 1", "Audio", "Livestream Director", "Photography", "Slides Operator", "Stage Support"][i % 6],
+      callTime: new Date(Date.now() + (i % 5) * 86_400_000 - 60 * 60 * 1000),
+      status: (["ASSIGNED", "CONFIRMED", "COMPLETED", "DECLINED"] as const)[i % 4],
+      notes: i % 4 === 3 ? "Declined; department lead to confirm a replacement." : "Role and call time confirmed with the volunteer.",
+    })),
+  });
+
+  const extraMediaIds = Array.from({ length: 26 }, (_, i) => id(1400 + i));
+  await prisma.mediaAsset.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 26 }, (_, i) => ({
+      id: extraMediaIds[i],
+      institutionId: institution.id,
+      serviceId: allServiceIds[i % allServiceIds.length],
+      departmentId: demoDepartments[i % demoDepartments.length],
+      title: [
+        "Sunday worship wide photograph", "Pastor's message — Faith in Action", "Youth Encounter event poster",
+        "Choir rehearsal highlights", "Community outreach photo selection", "Sunday service audio master",
+        "Bible study announcement graphic", "Volunteer orientation handout", "Praise night camera recording",
+      ][i % 9] + (i >= 9 ? ` — item ${i + 1}` : ""),
+      originalFilename: `klcc-demo-media-${String(i + 1).padStart(3, "0")}.${i % 3 === 0 ? "jpg" : i % 3 === 1 ? "mp4" : "pdf"}`,
+      mediaType: (["PHOTO", "VIDEO", "GRAPHIC", "AUDIO", "DOCUMENT", "LIVESTREAM_RECORDING"] as const)[i % 6],
+      description: "Fictional demonstration metadata only. No real church member, service recording or media file is represented.",
+      eventDate: new Date(Date.now() - (i + 1) * 2 * 86_400_000),
+      uploadedById: IDS.users.admin,
+      lifecycle: (["ORIGINAL", "REVIEW", "APPROVED", "PUBLISHED", "ARCHIVED"] as const)[i % 5],
+      publishingStatus: (["UNPUBLISHED", "SCHEDULED", "PUBLISHED", "WITHDRAWN"] as const)[i % 4],
+      tags: ["demonstration", ["worship", "sermon", "youth", "outreach", "training"][i % 5]],
+      isDemo: true,
+    })),
+  });
+
+  const extraArchiveIds = Array.from({ length: 21 }, (_, i) => id(1500 + i));
+  await prisma.archiveRecord.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 21 }, (_, i) => ({
+      id: extraArchiveIds[i],
+      institutionId: institution.id,
+      title: [
+        "Sunday service production record", "Sermon recording register", "Media team training notes",
+        "Equipment inspection report", "Volunteer rota and handover", "Youth programme publication",
+        "Livestream incident review",
+      ][i % 7] + ` — ${String(i + 1).padStart(2, "0")}`,
+      description: "Fictional demonstration archive entry showing how service records, media, operational decisions and technical reports can be preserved.",
+      category: (["SERVICE", "PROGRAMME", "SERMON_RECORDING", "PUBLICATION", "MEDIA_ASSET", "TECHNICAL_REPORT", "DECISION"] as const)[i % 7],
+      recordDate: new Date(Date.now() - (i + 5) * 3 * 86_400_000),
+      tags: ["demonstration", "operations", ["service", "media", "equipment", "volunteers"][i % 4]],
+      referenceCode: `KLCC-ARCH-${String(i + 1).padStart(3, "0")}`,
+      serviceId: allServiceIds[i % allServiceIds.length],
+      mediaAssetId: extraMediaIds[i % extraMediaIds.length],
+      createdById: IDS.users.owner,
+      isDemo: true,
+    })),
+  });
 
   const counts = {
     services: await prisma.service.count({ where: { institutionId: institution.id } }),
