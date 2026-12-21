@@ -32,7 +32,6 @@ jobs:
       STORAGE_DRIVER: local
       LOCAL_STORAGE_DIR: .tmp/demo-storage
       AUTH_SECRET: test-only-secret-that-is-long-enough-for-ci-validation
-      NODE_ENV: test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
