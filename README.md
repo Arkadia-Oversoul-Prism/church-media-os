@@ -54,11 +54,11 @@ offers five demonstration identities:
 
 | Role | Email |
 | --- | --- |
-| Owner | owner@demo.churchmediaos.app |
-| Administrator | admin@demo.churchmediaos.app |
-| Department Lead | lead@demo.churchmediaos.app |
-| Volunteer | volunteer@demo.churchmediaos.app |
-| Viewer | viewer@demo.churchmediaos.app |
+| Owner | owner@klcc-demo.churchmediaos.app |
+| Administrator | admin@klcc-demo.churchmediaos.app |
+| Department Lead | lead@klcc-demo.churchmediaos.app |
+| Volunteer | volunteer@klcc-demo.churchmediaos.app |
+| Viewer | viewer@klcc-demo.churchmediaos.app |
 
 Demonstration sign-in is disabled unless `AUTH_DEMO_MODE=true`, and it only resolves identities
 whose `firebaseUid` starts with `demo:` inside an institution marked `isDemo`. It never creates
@@ -106,7 +106,7 @@ npm run db:seed        # idempotent demonstration data
 
 The seed is safe to re-run: every record is upserted by a deterministic identifier and demo files
 are written to deterministic storage keys. It creates a demonstration institution
-(`calvary-baptist-samarau-demo`, `isDemo = true`) with services, tasks, equipment and custody,
+(`kingdom-life-christian-centre-demo`, `isDemo = true`) with services, tasks, equipment and custody,
 maintenance, incidents, volunteers, training, media with preserved versions, archive records and
 activity history.
 

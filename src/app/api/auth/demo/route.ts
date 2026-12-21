@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   const membership = await prisma.membership.findFirst({
     where: {
       status: "ACTIVE",
-      institution: { isDemo: true },
+      institution: { isDemo: true, slug: "kingdom-life-christian-centre-demo" },
       role: { key: role },
       user: { firebaseUid: { startsWith: "demo:" } },
     },

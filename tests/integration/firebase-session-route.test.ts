@@ -44,6 +44,13 @@ function setConfig(overrides: Partial<Record<(typeof ENV_KEYS)[number], string |
   }
 }
 
+function responseCookieValue(response: Response): string {
+  const header = response.headers.get("set-cookie") ?? "";
+  const match = header.match(new RegExp(`${SESSION_COOKIE}=([^;]+)`));
+  if (!match) throw new Error(`Missing ${SESSION_COOKIE} response cookie.`);
+  return match[1];
+}
+
 function request(idToken: string) {
   return new Request("http://localhost/api/auth/session", {
     method: "POST",
@@ -81,8 +88,10 @@ describe("POST /api/auth/session", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true });
-    const cookie = cookieJar.get(SESSION_COOKIE);
-    expect(cookie?.options).toMatchObject({ httpOnly: true, sameSite: "lax" });
+    const setCookie = response.headers.get("set-cookie") ?? "";
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("SameSite=lax");
+    cookieJar.set(SESSION_COOKIE, { value: responseCookieValue(response) });
     await expect(readSession()).resolves.toMatchObject({ uid: "arkadia-user-one", provider: "firebase" });
   });
 
@@ -155,11 +164,11 @@ describe("POST /api/auth/session", () => {
     const ctx = createSigningContext();
     vi.stubGlobal("fetch", ctx.certFetcher);
 
-    await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-alpha" })));
-    const alpha = cookieJar.get(SESSION_COOKIE)!.value;
+    const alphaResponse = await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-alpha" })));
+    const alpha = responseCookieValue(alphaResponse);
 
-    await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-beta" })));
-    const beta = cookieJar.get(SESSION_COOKIE)!.value;
+    const betaResponse = await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-beta" })));
+    const beta = responseCookieValue(betaResponse);
 
     expect(alpha).not.toBe(beta);
     cookieJar.set(SESSION_COOKIE, { value: alpha });
