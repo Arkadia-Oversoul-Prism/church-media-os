@@ -12,10 +12,10 @@ import { getStorage } from "../src/lib/storage";
 
 const prisma = new PrismaClient();
 
-const INSTITUTION_ID = "00000000-0000-4000-8000-000000000001";
+const INSTITUTION_ID = "00000000-0000-4000-8000-000000000002";
 const DEMO_SLUG = "kingdom-life-christian-centre-demo";
 
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const id = (n: number) => `00000000-0000-4000-8000-${String(n + 10000).padStart(12, "0")}`;
 const LAGOS_OFFSET_MS = 60 * 60 * 1000;
 
 const IDS = {
@@ -198,11 +198,11 @@ async function main() {
   }
 
   const userRows = [
-    { key: "owner" as const, firebaseUid: "demo:owner", email: "owner@demo.churchmediaos.app", displayName: "Grace Adamu" },
-    { key: "admin" as const, firebaseUid: "demo:admin", email: "admin@demo.churchmediaos.app", displayName: "Daniel Okoro" },
-    { key: "lead" as const, firebaseUid: "demo:lead", email: "lead@demo.churchmediaos.app", displayName: "Ruth Yakubu" },
-    { key: "volunteer" as const, firebaseUid: "demo:volunteer", email: "volunteer@demo.churchmediaos.app", displayName: "Samuel Bature" },
-    { key: "viewer" as const, firebaseUid: "demo:viewer", email: "viewer@demo.churchmediaos.app", displayName: "Esther Danjuma" },
+    { key: "owner" as const, firebaseUid: "demo:klcc:owner", email: "owner@klcc-demo.churchmediaos.app", displayName: "Grace Adamu" },
+    { key: "admin" as const, firebaseUid: "demo:klcc:admin", email: "admin@klcc-demo.churchmediaos.app", displayName: "Daniel Okoro" },
+    { key: "lead" as const, firebaseUid: "demo:klcc:lead", email: "lead@klcc-demo.churchmediaos.app", displayName: "Ruth Yakubu" },
+    { key: "volunteer" as const, firebaseUid: "demo:klcc:volunteer", email: "volunteer@klcc-demo.churchmediaos.app", displayName: "Samuel Bature" },
+    { key: "viewer" as const, firebaseUid: "demo:klcc:viewer", email: "viewer@klcc-demo.churchmediaos.app", displayName: "Esther Danjuma" },
   ];
   for (const user of userRows) {
     await prisma.user.upsert({
@@ -250,7 +250,7 @@ async function main() {
     {
       key: "samuel" as const,
       fullName: "Samuel Bature",
-      email: "volunteer@demo.churchmediaos.app",
+      email: "volunteer@klcc-demo.churchmediaos.app",
       phone: "+234 803 000 0001",
       departmentId: IDS.departments.media,
       userId: IDS.users.volunteer,
@@ -261,7 +261,7 @@ async function main() {
     {
       key: "mary" as const,
       fullName: "Mary Musa",
-      email: "mary.musa@demo.churchmediaos.app",
+      email: "mary.musa@klcc-demo.churchmediaos.app",
       phone: "+234 803 000 0002",
       departmentId: IDS.departments.media,
       userId: null,
@@ -272,7 +272,7 @@ async function main() {
     {
       key: "peter" as const,
       fullName: "Peter John",
-      email: "peter.john@demo.churchmediaos.app",
+      email: "peter.john@klcc-demo.churchmediaos.app",
       phone: "+234 803 000 0003",
       departmentId: IDS.departments.sound,
       userId: null,
@@ -283,7 +283,7 @@ async function main() {
     {
       key: "deborah" as const,
       fullName: "Deborah Ali",
-      email: "deborah.ali@demo.churchmediaos.app",
+      email: "deborah.ali@klcc-demo.churchmediaos.app",
       phone: "+234 803 000 0004",
       departmentId: IDS.departments.photography,
       userId: null,
@@ -294,7 +294,7 @@ async function main() {
     {
       key: "joshua" as const,
       fullName: "Joshua Iliya",
-      email: "joshua.iliya@demo.churchmediaos.app",
+      email: "joshua.iliya@klcc-demo.churchmediaos.app",
       phone: "+234 803 000 0005",
       departmentId: IDS.departments.livestream,
       userId: null,
@@ -1380,7 +1380,7 @@ async function main() {
 
   console.log(`[seed] Demonstration institution ready: ${institution.name} (${institution.slug})`);
   console.log(`[seed] ${JSON.stringify(counts)}`);
-  console.log("[seed] Sign in with demonstration mode as owner@demo.churchmediaos.app, lead@demo.churchmediaos.app, volunteer@demo.churchmediaos.app or viewer@demo.churchmediaos.app");
+  console.log("[seed] Sign in with demonstration mode as owner@klcc-demo.churchmediaos.app, lead@klcc-demo.churchmediaos.app, volunteer@klcc-demo.churchmediaos.app or viewer@klcc-demo.churchmediaos.app");
 }
 
 main()
