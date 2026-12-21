@@ -1320,6 +1320,92 @@ async function main() {
     })),
   });
 
+
+  await prisma.volunteerSkill.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 38 }, (_, i) => ({
+      id: id(1700 + i),
+      institutionId: institution.id,
+      volunteerId: extraVolunteerIds[Math.floor(i / 2)],
+      name: [
+        "Camera operation", "Framing and composition", "Live audio mixing", "Microphone management",
+        "Livestream direction", "Video switching", "Photography", "Lighting setup",
+        "Graphics preparation", "Presentation slides", "Video editing", "Media archiving",
+      ][i % 12],
+      level: 2 + (i % 4),
+    })),
+  });
+
+  await prisma.trainingRecord.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 12 }, (_, i) => ({
+      id: id(1800 + i),
+      institutionId: institution.id,
+      volunteerId: extraVolunteerIds[i],
+      title: [
+        "Camera foundations and safe handling", "Live sound check workflow",
+        "Livestream run-of-show and failover", "Media file naming and archive practice",
+      ][i % 4],
+      provider: "KLCC Media Team",
+      status: (["COMPLETED", "IN_PROGRESS", "PLANNED"] as const)[i % 3],
+      completedAt: i % 3 === 0 ? new Date(Date.now() - (i + 10) * 86_400_000) : null,
+      notes: "Fictional training record for the sales demonstration.",
+    })),
+  });
+
+  await prisma.serviceEquipment.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 20 }, (_, i) => ({
+      id: id(1900 + i),
+      institutionId: institution.id,
+      serviceId: allServiceIds[i % allServiceIds.length],
+      equipmentId: extraEquipmentIds[(i * 5) % extraEquipmentIds.length],
+      note: "Allocated for the service; confirm checkout and return during the equipment handover.",
+    })),
+  });
+
+  await prisma.maintenanceRecord.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 10 }, (_, i) => ({
+      id: id(2000 + i),
+      institutionId: institution.id,
+      equipmentId: extraEquipmentIds[i],
+      title: [
+        "Quarterly camera sensor and lens inspection", "Wireless microphone battery health check",
+        "Streaming workstation software and storage review", "Lighting stand and power cable inspection",
+        "Audio mixer channel and fader cleaning",
+      ][i % 5],
+      description: "Routine maintenance record for demonstration purposes.",
+      status: (["COMPLETED", "SCHEDULED", "IN_PROGRESS"] as const)[i % 3],
+      performedAt: i % 3 === 0 ? new Date(Date.now() - (i + 2) * 86_400_000) : null,
+      performedBy: i % 3 === 0 ? "Daniel Okoro — Media Operations" : null,
+      cost: i % 3 === 0 ? 15000 + i * 1250 : null,
+      createdById: IDS.users.admin,
+    })),
+  });
+
+  await prisma.incident.createMany({
+    skipDuplicates: true,
+    data: Array.from({ length: 8 }, (_, i) => ({
+      id: id(2100 + i),
+      institutionId: institution.id,
+      equipmentId: extraEquipmentIds[i],
+      serviceId: allServiceIds[i % allServiceIds.length],
+      title: [
+        "Wireless microphone signal drop during rehearsal", "Camera battery depleted before service close",
+        "Livestream audio level mismatch", "Tripod quick-release plate requires replacement",
+      ][i % 4],
+      description: "Fictional incident record showing issue reporting, ownership and resolution history.",
+      severity: (["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const)[i % 4],
+      status: (["RESOLVED", "OPEN", "INVESTIGATING"] as const)[i % 3],
+      occurredAt: new Date(Date.now() - (i + 1) * 4 * 86_400_000),
+      reportedById: IDS.users.lead,
+      resolvedAt: i % 3 === 0 ? new Date(Date.now() - (i + 1) * 3 * 86_400_000) : null,
+      resolutionNotes: i % 3 === 0 ? "Inspected, documented and returned to service after verification." : null,
+      isDemo: true,
+    })),
+  });
+
   const extraMediaIds = Array.from({ length: 26 }, (_, i) => id(1400 + i));
   await prisma.mediaAsset.createMany({
     skipDuplicates: true,
