@@ -106,7 +106,7 @@ npm run db:seed        # idempotent demonstration data
 
 The seed is safe to re-run: every record is upserted by a deterministic identifier and demo files
 are written to deterministic storage keys. It creates a demonstration institution
-(`calvary-baptist-samarau-demo`, `isDemo = true`) with services, tasks, equipment and custody,
+(`kingdom-life-christian-centre-demo`, `isDemo = true`) with services, tasks, equipment and custody,
 maintenance, incidents, volunteers, training, media with preserved versions, archive records and
 activity history.
 
