@@ -44,9 +44,9 @@ export default async function EditServicePage({ params }: { params: Promise<{ id
       <Card className="max-w-3xl">
         <CardHeader title="Service details" />
         <CardBody>
-          <ActionForm action={updateServiceAction} submitLabel="Save changes" pendingLabel="Saving…" variant="gold">
+          <ActionForm action={updateServiceAction} submitLabel="Save changes" pendingLabel="Saving…" variant="brass">
             <input type="hidden" name="serviceId" value={service.id} />
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Service title" htmlFor="title" required className="md:col-span-2">
                 <Input id="title" name="title" defaultValue={service.title} required />
               </Field>

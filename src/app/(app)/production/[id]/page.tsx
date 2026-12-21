@@ -61,7 +61,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader title="Status and completion" description="Progress is recorded against your verified identity." />
@@ -69,7 +69,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               {canUpdate ? (
                 <ActionForm action={updateTaskStatusAction} submitLabel="Update task" size="sm" successMessage="Task updated.">
                   <input type="hidden" name="taskId" value={task.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Status" htmlFor="status" required>
                       <Select id="status" name="status" defaultValue={task.status}>
                         <option value="TODO">To do</option>
@@ -134,7 +134,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               <CardBody>
                 <ActionForm action={updateTaskAction} submitLabel="Save task" size="sm" variant="secondary">
                   <input type="hidden" name="taskId" value={task.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Title" htmlFor="edit-title" required className="md:col-span-2">
                       <Input id="edit-title" name="title" defaultValue={task.title} required />
                     </Field>
@@ -207,7 +207,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
               <dl className="divide-y divide-line/70">
                 <KeyValue label="Service">
                   {task.service ? (
-                    <Link className="underline decoration-gold underline-offset-4" href={`/services/${task.service.id}`}>
+                    <Link className="underline decoration-brass underline-offset-4" href={`/services/${task.service.id}`}>
                       {task.service.title}
                     </Link>
                   ) : (

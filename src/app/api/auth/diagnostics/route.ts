@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/db";
 import { resolveDatabaseUrl } from "@/lib/db/safety";
 import { env } from "@/lib/env";
 import { readSession, SESSION_COOKIE, type SessionIdentity } from "@/lib/auth/session";
@@ -46,14 +45,31 @@ export async function GET() {
     session: { cookiePresent: false, signedSession: "missing", provider: null },
   };
 
-  let databaseReady = false;
+  let prismaClient: typeof import("@/lib/db").prisma | null = null;
   try {
     const selectedUrl = resolveDatabaseUrl();
-    databaseReady = true;
+    result.databaseConfig.databaseName = new URL(selectedUrl).pathname.slice(1).split("?")[0] || null;
+
+    // Import lazily: @/lib/db validates the selected database URL at module
+    // initialization. A static import would prevent this route from reporting
+    // invalid database configuration because the route would fail to load.
+    const database = await import("@/lib/db");
+    prismaClient = database.prisma;
+
+    const tables = await prismaClient.$queryRaw<Array<{ table_name: string }>>`
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = 'User'
+      LIMIT 1
+    `;
     result.database.connection = "ok";
-    result.databaseConfig.databaseName = new URL(selectedUrl).pathname.replace(/^\//, "").split("?")[0] || null;
-  } catch {
+    result.database.userTable = tables.length ? "ok" : "missing";
+  } catch (error) {
     result.database.connection = "error";
+    if (result.databaseConfig.databaseName) result.database.userTable = "error";
+    console.error("[auth-diagnostic] database probe failed", {
+      code: typeof error === "object" && error && "code" in error ? String(error.code) : "unknown",
+    });
   }
 
   const cookieStore = await cookies();
@@ -72,33 +88,15 @@ export async function GET() {
     result.session.signedSession = "error";
   }
 
-  if (databaseReady) {
+  if (prismaClient && result.database.userTable === "ok" && identity?.provider === "firebase") {
     try {
-      const tables = await prisma.$queryRaw<Array<{ table_name: string }>>`
-        SELECT table_name
-        FROM information_schema.tables
-        WHERE table_schema = 'public' AND table_name = 'User'
-        LIMIT 1
-      `;
-      result.database.userTable = tables.length ? "ok" : "missing";
-    } catch (error) {
-      result.database.userTable = "error";
-      result.database.connection = "error";
-      console.error("[auth-diagnostic] schema probe failed", {
-        code: typeof error === "object" && error && "code" in error ? String(error.code) : "unknown",
-      });
-    }
-  }
-
-  if (databaseReady && result.database.userTable === "ok" && identity?.provider === "firebase") {
-    try {
-      const user = await prisma.user.findUnique({
+      const user = await prismaClient.user.findUnique({
         where: { firebaseUid: identity.uid },
         select: { id: true },
       });
       result.database.userLookup = user ? "ok" : "missing";
       if (user) {
-        const count = await prisma.membership.count({
+        const count = await prismaClient.membership.count({
           where: { userId: user.id, status: "ACTIVE" },
         });
         result.database.membershipLookup = count > 0 ? "ok" : "missing";

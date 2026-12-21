@@ -21,7 +21,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { CheckboxField, Field, Input, Select, Textarea } from "@/components/ui/field";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, humanize } from "@/lib/format";
 import { KeyValue } from "@/components/ui/misc";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -50,16 +50,16 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
       <PageHeader
         eyebrow={`People · ${volunteer.department?.name ?? "No department"}`}
         title={volunteer.fullName}
-        description={`${volunteer.experienceLevel.toLowerCase()} · ${volunteer.availability.replaceAll("_", " ").toLowerCase()}`}
+        description={`${humanize(volunteer.experienceLevel)} · ${humanize(volunteer.availability)}`}
         meta={
           <>
             <StatusPill value={volunteer.isActive ? "ACTIVE" : "INACTIVE"} />
-            {volunteer.isDemo ? <Badge tone="gold">Demonstration data</Badge> : null}
+            {volunteer.isDemo ? <Badge tone="brass">Demonstration data</Badge> : null}
           </>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader title="Profile" description="Contact information is visible only to people managers and the volunteer." />
@@ -67,18 +67,18 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
               <div className="mb-4 flex items-center gap-4">
                 <Avatar name={volunteer.fullName} size="lg" />
                 <div>
-                  <p className="font-display text-xl text-midnight">{volunteer.fullName}</p>
+                  <p className="font-display text-xl text-forest">{volunteer.fullName}</p>
                   <p className="text-sm text-ink-muted">
                     {volunteer.department?.name ?? "No department"} · joined{" "}
                     {volunteer.joinedAt ? formatDate(volunteer.joinedAt, timeZone) : "—"}
                   </p>
                 </div>
               </div>
-              <dl className="grid gap-x-6 sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
                 <KeyValue label="Email">{canSeeContact ? volunteer.email ?? "—" : "Restricted"}</KeyValue>
                 <KeyValue label="Phone">{canSeeContact ? volunteer.phone ?? "—" : "Restricted"}</KeyValue>
-                <KeyValue label="Experience">{volunteer.experienceLevel.toLowerCase()}</KeyValue>
-                <KeyValue label="Availability">{volunteer.availability.replaceAll("_", " ").toLowerCase()}</KeyValue>
+                <KeyValue label="Experience">{humanize(volunteer.experienceLevel)}</KeyValue>
+                <KeyValue label="Availability">{humanize(volunteer.availability)}</KeyValue>
               </dl>
             </CardBody>
           </Card>
@@ -98,7 +98,7 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
                           {Array.from({ length: 5 }).map((_, index) => (
                             <span
                               key={index}
-                              className={`h-1.5 w-3 rounded-full ${index < skill.level ? "bg-gold" : "bg-ivory-200"}`}
+                              className={`h-1.5 w-3 rounded-full ${index < skill.level ? "bg-brass" : "bg-ivory-200"}`}
                             />
                           ))}
                         </span>
@@ -119,7 +119,7 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
               {canUpdate ? (
                 <ActionForm action={addSkillAction} submitLabel="Add skill" size="sm" compact resetOnSuccess>
                   <input type="hidden" name="volunteerId" value={volunteer.id} />
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field label="Skill" htmlFor="skill-name" required>
                       <Input id="skill-name" name="name" placeholder="Livestream switching" required />
                     </Field>
@@ -166,7 +166,7 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
               {canUpdate ? (
                 <ActionForm action={addTrainingAction} submitLabel="Add training record" size="sm" compact resetOnSuccess>
                   <input type="hidden" name="volunteerId" value={volunteer.id} />
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Field label="Title" htmlFor="training-title" required>
                       <Input id="training-title" name="title" placeholder="Camera operation basics" required />
                     </Field>
@@ -224,7 +224,7 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
                               <option value="CONFIRMED">Confirmed</option>
                               <option value="DECLINED">Declined</option>
                             </select>
-                            <button type="submit" className="text-xs text-ink-soft hover:text-midnight">
+                            <button type="submit" className="text-xs text-ink-soft hover:text-forest">
                               Set
                             </button>
                           </form>
@@ -250,7 +250,7 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
               <CardBody>
                 <ActionForm action={updateVolunteerAction} submitLabel="Save profile" size="sm" variant="secondary">
                   <input type="hidden" name="volunteerId" value={volunteer.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Full name" htmlFor="edit-fullName" required className="md:col-span-2">
                       <Input id="edit-fullName" name="fullName" defaultValue={volunteer.fullName} required />
                     </Field>
@@ -335,11 +335,29 @@ export default async function VolunteerDetailPage({ params }: { params: Promise<
                 <span className="text-ink-muted">Assignments</span>
                 <span className="font-medium text-ink">{volunteer.assignments.length}</span>
               </div>
+              <div className="flex items-center justify-between">
+                <span className="text-ink-muted">Confirmed</span>
+                <span className="font-medium text-ink">
+                  {volunteer.assignments.filter((assignment) => assignment.status === "CONFIRMED").length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-ink-muted">Completed service</span>
+                <span className="font-medium text-ink">
+                  {volunteer.assignments.filter((assignment) => assignment.status === "COMPLETED").length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-ink-muted">Declined</span>
+                <span className={`font-medium ${volunteer.assignments.some((assignment) => assignment.status === "DECLINED") ? "text-critical" : "text-ink"}`}>
+                  {volunteer.assignments.filter((assignment) => assignment.status === "DECLINED").length}
+                </span>
+              </div>
             </CardBody>
           </Card>
 
           <Card>
-            <CardHeader title="Activity" />
+            <CardHeader title="Related activity" description="Actions on this volunteer and the services they serve." />
             <CardBody>
               <ActivityFeed
                 events={volunteer.activity.map((event) => ({

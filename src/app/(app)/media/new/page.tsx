@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/misc";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatServiceLabel } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Register media" };
 
@@ -53,8 +54,8 @@ export default async function NewMediaPage({
       <Card className="mt-4 max-w-3xl">
         <CardHeader title="Asset details" />
         <CardBody>
-          <ActionForm action={registerMediaAction} submitLabel="Upload and register" pendingLabel="Uploading…" variant="gold">
-            <div className="grid gap-4 md:grid-cols-2">
+          <ActionForm action={registerMediaAction} submitLabel="Upload and register" pendingLabel="Uploading…" variant="brass">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="File" htmlFor="file" required className="md:col-span-2" hint="Maximum 25 MB. The original is never modified.">
                 <Input id="file" name="file" type="file" required className="py-2" />
               </Field>
@@ -76,7 +77,7 @@ export default async function NewMediaPage({
                   <option value="">No service</option>
                   {services.map((service) => (
                     <option key={service.id} value={service.id}>
-                      {service.title}
+                      {formatServiceLabel(service, ctx.institution.timezone)}
                     </option>
                   ))}
                 </Select>

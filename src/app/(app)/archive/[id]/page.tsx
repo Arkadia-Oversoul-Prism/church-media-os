@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Download } from "lucide-react";
 import { requirePageContext } from "@/lib/auth/context";
 import { getArchiveDetail } from "@/lib/domain/archive";
-import { formatBytes, formatDate, formatDateTime } from "@/lib/format";
+import { formatBytes, formatDate, formatDateTime, humanize } from "@/lib/format";
 import { ActivityFeed } from "@/components/domain/activity-feed";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -24,16 +24,16 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader
-        eyebrow={`Institutional Archive · ${record.category.replaceAll("_", " ").toLowerCase()}`}
+        eyebrow={`Institutional Archive · ${humanize(record.category)}`}
         title={record.title}
         description={`${formatDate(record.recordDate, timeZone)}${record.referenceCode ? ` · ${record.referenceCode}` : ""}`}
         meta={
           <>
-            {record.isDemo ? <Badge tone="gold">Demonstration record</Badge> : null}
+            {record.isDemo ? <Badge tone="brass">Demonstration record</Badge> : null}
             {record.storageKey ? (
               <a
                 href={`/api/archive/${record.id}/file`}
-                className="inline-flex items-center gap-1 text-xs font-medium text-midnight underline decoration-gold underline-offset-4"
+                className="inline-flex items-center gap-1 text-xs font-medium text-forest underline decoration-brass underline-offset-4"
               >
                 <Download className="h-3.5 w-3.5" /> Download {record.filename ?? "file"}
               </a>
@@ -44,7 +44,7 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader title="Description" />
@@ -61,7 +61,7 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
               <p>
                 <span className="eyebrow mr-2">Service</span>
                 {record.service ? (
-                  <Link href={`/services/${record.service.id}`} className="underline decoration-gold underline-offset-4">
+                  <Link href={`/services/${record.service.id}`} className="underline decoration-brass underline-offset-4">
                     {record.service.title} · {formatDate(record.service.startsAt, timeZone)}
                   </Link>
                 ) : (
@@ -71,7 +71,7 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
               <p>
                 <span className="eyebrow mr-2">Media asset</span>
                 {record.mediaAsset ? (
-                  <Link href={`/media/${record.mediaAsset.id}`} className="underline decoration-gold underline-offset-4">
+                  <Link href={`/media/${record.mediaAsset.id}`} className="underline decoration-brass underline-offset-4">
                     {record.mediaAsset.title} · {record.mediaAsset.lifecycle.toLowerCase()}
                   </Link>
                 ) : (
@@ -102,7 +102,7 @@ export default async function ArchiveDetailPage({ params }: { params: Promise<{ 
             <CardHeader title="Record metadata" />
             <CardBody>
               <dl className="divide-y divide-line/70">
-                <KeyValue label="Category">{record.category.replaceAll("_", " ").toLowerCase()}</KeyValue>
+                <KeyValue label="Category">{humanize(record.category)}</KeyValue>
                 <KeyValue label="Record date">{formatDate(record.recordDate, timeZone)}</KeyValue>
                 <KeyValue label="Reference code">{record.referenceCode ?? "—"}</KeyValue>
                 <KeyValue label="Tags">{record.tags.length > 0 ? record.tags.join(", ") : "—"}</KeyValue>

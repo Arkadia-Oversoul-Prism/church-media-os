@@ -13,6 +13,7 @@ import {
   membershipUpdateSchema,
   parseInput,
   preferencesSchema,
+  profileSchema,
 } from "@/lib/validation/schemas";
 import { assertDepartmentExists, findMembership } from "./guards";
 
@@ -80,6 +81,24 @@ export async function getSettings(ctx: AuthContext) {
     roles,
     memberships,
   };
+}
+
+export async function updateProfile(ctx: AuthContext, raw: Record<string, unknown>) {
+  const input = parseInput(profileSchema, raw);
+
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id: ctx.user.id },
+      data: { displayName: input.displayName },
+    });
+    await recordActivity(tx, ctx, {
+      action: "profile.updated",
+      entityType: "user",
+      entityId: user.id,
+      summary: "Updated their display name",
+    });
+    return user;
+  });
 }
 
 export async function updateInstitution(ctx: AuthContext, raw: Record<string, unknown>) {

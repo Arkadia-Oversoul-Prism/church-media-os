@@ -12,7 +12,7 @@ export default function ApplicationError({ error, reset }: { error: Error & { di
   return (
     <div className="mx-auto max-w-lg rounded-xl border border-line bg-white px-6 py-10 text-center">
       <p className="eyebrow">Something went wrong</p>
-      <h1 className="mt-2 font-display text-2xl text-midnight">This view could not be loaded</h1>
+      <h1 className="mt-2 font-display text-2xl text-forest">This view could not be loaded</h1>
       <p className="mt-2 text-sm text-ink-muted">
         The operation was not completed. No partial record was written. You can retry, or return to the overview.
       </p>
@@ -21,13 +21,13 @@ export default function ApplicationError({ error, reset }: { error: Error & { di
         <button
           type="button"
           onClick={reset}
-          className="inline-flex items-center gap-2 rounded-lg bg-midnight px-4 py-2 text-sm font-medium text-ivory-50 hover:bg-midnight-800"
+          className="inline-flex items-center gap-2 rounded-lg bg-forest px-4 py-2 text-sm font-medium text-ivory-50 hover:bg-forest-800"
         >
           <RotateCcw className="h-4 w-4" /> Try again
         </button>
         <Link
           href="/overview"
-          className="inline-flex items-center rounded-lg border border-line bg-ivory-50 px-4 py-2 text-sm font-medium text-midnight hover:border-gold/70"
+          className="inline-flex items-center rounded-lg border border-line bg-ivory-50 px-4 py-2 text-sm font-medium text-forest hover:border-brass/70"
         >
           Back to overview
         </Link>

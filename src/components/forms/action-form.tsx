@@ -11,7 +11,7 @@ type Props = {
   children: ReactNode;
   submitLabel: string;
   pendingLabel?: string;
-  variant?: "primary" | "gold" | "secondary" | "danger";
+  variant?: "primary" | "brass" | "secondary" | "danger";
   size?: "sm" | "md";
   className?: string;
   footer?: ReactNode;

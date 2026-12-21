@@ -5,7 +5,7 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-midnight font-medium tracking-wide text-ivory-100 ${dimensions}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-forest font-medium tracking-wide text-ivory-100 ${dimensions}`}
       aria-hidden
     >
       {initials(name)}

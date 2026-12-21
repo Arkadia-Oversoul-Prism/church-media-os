@@ -34,6 +34,13 @@ export function formatDateTime(value: Date | string, timeZone = DEFAULT_TIMEZONE
   return `${formatDate(value, timeZone)} · ${formatTime(value, timeZone)}`;
 }
 
+export function formatServiceLabel(
+  service: { title: string; startsAt: Date | string },
+  timeZone = DEFAULT_TIMEZONE,
+): string {
+  return `${service.title} · ${formatDate(service.startsAt, timeZone)}`;
+}
+
 export function formatRelative(value: Date | string, now = new Date()): string {
   const date = typeof value === "string" ? new Date(value) : value;
   const diffMs = date.getTime() - now.getTime();

@@ -48,8 +48,8 @@ export default async function NewServicePage() {
       <Card className="max-w-3xl">
         <CardHeader title="Service details" />
         <CardBody>
-          <ActionForm action={createServiceAction} submitLabel="Create service" pendingLabel="Creating…" variant="gold">
-            <div className="grid gap-4 md:grid-cols-2">
+          <ActionForm action={createServiceAction} submitLabel="Create service" pendingLabel="Creating…" variant="brass">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Service title" htmlFor="title" required className="md:col-span-2">
                 <Input id="title" name="title" placeholder="Sunday Celebration Service" required />
               </Field>

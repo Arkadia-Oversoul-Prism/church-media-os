@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Images, ListChecks, MapPin, Users, Video } from "lucide-react";
+import { AlertTriangle, CalendarDays, Images, ListChecks, MapPin, Users, Video } from "lucide-react";
 import { requirePageContext } from "@/lib/auth/context";
 import { can } from "@/lib/auth/policy";
 import { getServiceDetail } from "@/lib/domain/services";
+import { buildReadiness } from "@/lib/domain/overview";
 import { listAssignableVolunteers } from "@/lib/domain/tasks";
 import { listEquipmentOptions } from "@/lib/domain/equipment";
-import { formatDate, formatDateTime, formatTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatTime, humanize } from "@/lib/format";
 import { addServiceNoteAction } from "@/app/actions/services";
 import {
   allocateEquipmentAction,
@@ -27,7 +28,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { KeyValue, SectionHeading, Timeline } from "@/components/ui/misc";
 import { PageHeader } from "@/components/ui/page-header";
-import { ProgressBar } from "@/components/ui/progress";
+import { ReadinessChecklist } from "@/components/domain/readiness";
 
 export const metadata: Metadata = { title: "Service" };
 
@@ -51,7 +52,15 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
   ]);
 
   const completedTasks = service.tasks.filter((task) => task.status === "COMPLETED").length;
-  const readiness = service.tasks.length === 0 ? 0 : (completedTasks / service.tasks.length) * 100;
+  const readiness = buildReadiness({
+    id: service.id,
+    status: service.status,
+    startsAt: service.startsAt,
+    tasks: service.tasks,
+    assignments: service.assignments,
+    equipment: service.equipment,
+    media: service.media,
+  });
   const allocatedIds = new Set(service.equipment.map((allocation) => allocation.equipmentId));
 
   return (
@@ -59,11 +68,11 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
       <PageHeader
         eyebrow={`${service.department?.name ?? "No department"} · Service`}
         title={service.title}
-        description={`${formatDate(service.startsAt, timeZone)} · ${formatTime(service.startsAt, timeZone)} · ${service.venue}`}
+        description={`${formatDate(service.startsAt, timeZone)} · ${formatTime(service.startsAt, timeZone)}`}
         meta={
           <>
             <StatusPill value={service.status} />
-            {service.isDemo ? <Badge tone="gold">Demonstration data</Badge> : null}
+            {service.isDemo ? <Badge tone="brass">Demonstration data</Badge> : null}
             <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
               <MapPin className="h-3.5 w-3.5" /> {service.venue}
             </span>
@@ -80,15 +89,24 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
               </ButtonLink>
             ) : null}
             {canCreateTask ? (
-              <ButtonLink href={`/production/new?serviceId=${service.id}`} variant="gold" size="sm">
+              <ButtonLink href={`/production/new?serviceId=${service.id}`} variant="brass" size="sm">
                 <ListChecks className="h-4 w-4" /> Add task
+              </ButtonLink>
+            ) : null}
+            {can(ctx.membership.role, "archive.create") && service.status === "COMPLETED" ? (
+              <ButtonLink
+                href={`/archive/new?serviceId=${service.id}&title=${encodeURIComponent(service.title)}`}
+                variant="secondary"
+                size="sm"
+              >
+                File archive record
               </ButtonLink>
             ) : null}
           </>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader
@@ -98,7 +116,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 canCreateTask ? (
                   <Link
                     href={`/production/new?serviceId=${service.id}`}
-                    className="text-xs font-medium text-midnight underline decoration-gold underline-offset-4"
+                    className="text-xs font-medium text-forest underline decoration-brass underline-offset-4"
                   >
                     Add task
                   </Link>
@@ -112,7 +130,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 description="Break the service down into the work the media team must complete before it starts."
                 action={
                   canCreateTask ? (
-                    <ButtonLink href={`/production/new?serviceId=${service.id}`} variant="gold" size="sm">
+                    <ButtonLink href={`/production/new?serviceId=${service.id}`} variant="brass" size="sm">
                       Add the first task
                     </ButtonLink>
                   ) : undefined
@@ -193,7 +211,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             )}
             {canAssign ? (
               <details className="border-t border-line/70 px-5 py-3">
-                <summary className="cursor-pointer text-sm font-medium text-midnight">Assign a volunteer</summary>
+                <summary className="cursor-pointer text-sm font-medium text-forest">Assign a volunteer</summary>
                 <ActionForm
                   action={assignVolunteerAction}
                   submitLabel="Assign volunteer"
@@ -203,7 +221,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                   resetOnSuccess
                 >
                   <input type="hidden" name="serviceId" value={service.id} />
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <Field label="Volunteer" htmlFor="assign-volunteer" required>
                       <Select id="assign-volunteer" name="volunteerId" required>
                         <option value="">Choose a volunteer</option>
@@ -251,8 +269,16 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                         {allocation.note ? ` · ${allocation.note}` : ""}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {allocation.equipment.condition === "NEEDS_REPAIR" ||
+                      allocation.equipment.condition === "RETIRED" ||
+                      allocation.equipment.custodyStatus === "CHECKED_OUT" ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-critical">
+                          <AlertTriangle className="h-3 w-3" /> Not ready
+                        </span>
+                      ) : null}
                       <StatusPill value={allocation.equipment.condition} />
+                      <StatusPill value={allocation.equipment.custodyStatus} />
                       {canAllocate ? (
                         <form action={releaseEquipmentFormAction}>
                           <input type="hidden" name="allocationId" value={allocation.id} />
@@ -269,7 +295,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             )}
             {canAllocate ? (
               <details className="border-t border-line/70 px-5 py-3">
-                <summary className="cursor-pointer text-sm font-medium text-midnight">Allocate equipment</summary>
+                <summary className="cursor-pointer text-sm font-medium text-forest">Allocate equipment</summary>
                 <ActionForm
                   action={allocateEquipmentAction}
                   submitLabel="Allocate equipment"
@@ -279,7 +305,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                   resetOnSuccess
                 >
                   <input type="hidden" name="serviceId" value={service.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Equipment" htmlFor="allocate-equipment" required>
                       <Select id="allocate-equipment" name="equipmentId" required>
                         <option value="">Choose equipment</option>
@@ -309,7 +335,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 canUploadMedia ? (
                   <Link
                     href={`/media/new?serviceId=${service.id}`}
-                    className="text-xs font-medium text-midnight underline decoration-gold underline-offset-4"
+                    className="text-xs font-medium text-forest underline decoration-brass underline-offset-4"
                   >
                     Upload media
                   </Link>
@@ -323,7 +349,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                 description="Upload the photographs or recordings produced at this service."
                 action={
                   canUploadMedia ? (
-                    <ButtonLink href={`/media/new?serviceId=${service.id}`} variant="gold" size="sm">
+                    <ButtonLink href={`/media/new?serviceId=${service.id}`} variant="brass" size="sm">
                       Upload media
                     </ButtonLink>
                   ) : undefined
@@ -338,7 +364,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
                         {asset.title}
                       </Link>
                       <p className="text-xs text-ink-muted">
-                        {asset.mediaType.replaceAll("_", " ").toLowerCase()} · {asset.uploadedBy.displayName}
+                        {humanize(asset.mediaType)} · {asset.uploadedBy.displayName}
                       </p>
                     </div>
                     <StatusPill value={asset.lifecycle} />
@@ -373,10 +399,10 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
             )}
             {canReportIncident ? (
               <details className="border-t border-line/70 px-5 py-3">
-                <summary className="cursor-pointer text-sm font-medium text-midnight">Report an incident</summary>
+                <summary className="cursor-pointer text-sm font-medium text-forest">Report an incident</summary>
                 <ActionForm action={reportIncidentAction} submitLabel="Record incident" size="sm" compact className="mt-4" resetOnSuccess>
                   <input type="hidden" name="serviceId" value={service.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Title" htmlFor="incident-title" required className="md:col-span-2">
                       <Input id="incident-title" name="title" placeholder="Camera 2 lost power during worship" required />
                     </Field>
@@ -436,14 +462,10 @@ export default async function ServiceDetailPage({ params }: { params: Promise<{ 
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title="Readiness" />
-            <CardBody className="space-y-4">
-              <ProgressBar
-                value={readiness}
-                label={`${completedTasks}/${service.tasks.length} production tasks`}
-                tone={readiness === 100 && service.tasks.length > 0 ? "positive" : "gold"}
-              />
-              <dl className="grid grid-cols-2 gap-3">
+            <CardHeader title="Readiness" description="Recorded conditions for this service." />
+            <CardBody>
+              <ReadinessChecklist components={readiness.components} score={readiness.score} />
+              <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line/70 pt-3">
                 <KeyValue label="Volunteers">{service.assignments.length}</KeyValue>
                 <KeyValue label="Equipment">{service.equipment.length}</KeyValue>
                 <KeyValue label="Media">{service.media.length}</KeyValue>

@@ -13,12 +13,13 @@ import {
 } from "@/app/actions/media";
 import { ActivityFeed } from "@/components/domain/activity-feed";
 import { StatusPill } from "@/components/domain/status-pill";
+import { LifecycleTrack, MEDIA_STAGES } from "@/components/domain/lifecycle";
 import { ActionForm } from "@/components/forms/action-form";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { formatBytes, formatDateTime, utcToZonedDateInput } from "@/lib/format";
+import { formatBytes, formatDateTime, formatServiceLabel, humanize, utcToZonedDateInput } from "@/lib/format";
 import { KeyValue } from "@/components/ui/misc";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -61,14 +62,14 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
   return (
     <>
       <PageHeader
-        eyebrow={`Library · ${asset.mediaType.replaceAll("_", " ").toLowerCase()}`}
+        eyebrow={`Library · ${humanize(asset.mediaType)}`}
         title={asset.title}
         description={`${asset.originalFilename} · ${formatBytes(original?.sizeBytes ?? asset.sizeBytes)}`}
         meta={
           <>
             <StatusPill value={asset.lifecycle} />
             <StatusPill value={asset.publishingStatus} />
-            {asset.isDemo ? <Badge tone="gold">Demonstration data</Badge> : null}
+            {asset.isDemo ? <Badge tone="brass">Demonstration data</Badge> : null}
           </>
         }
         actions={
@@ -82,7 +83,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader title="Preview" description="The original file, served through an authorised route." />
@@ -104,7 +105,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                     </div>
                   ) : (
                     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-ink-muted">
-                      <FileText className="h-8 w-8 text-gold-600" />
+                      <FileText className="h-8 w-8 text-brass-600" />
                       <p className="text-sm">This file type has no inline preview.</p>
                     </div>
                   )}
@@ -119,7 +120,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                   <span className="font-mono">sha256 {original.checksum.slice(0, 16)}…</span>
                   <a
                     href={`/api/files/${original.id}`}
-                    className="inline-flex items-center gap-1 underline decoration-gold underline-offset-4"
+                    className="inline-flex items-center gap-1 underline decoration-brass underline-offset-4"
                   >
                     <Download className="h-3.5 w-3.5" /> Download original
                   </a>
@@ -129,8 +130,29 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
           </Card>
 
           <Card>
-            <CardHeader title="Lifecycle" description="ORIGINAL → REVIEW → APPROVED → PUBLISHED → ARCHIVED" />
-            <CardBody className="space-y-4">
+            <CardHeader
+              title="Lifecycle"
+              description="Original → Review → Approved → Published → Archived. Each transition is recorded with the person and time."
+            />
+            <CardBody className="space-y-5">
+              <LifecycleTrack stages={MEDIA_STAGES} current={asset.lifecycle} />
+              {asset.lifecycle === "REVIEW" ? (
+                <p className="rounded-md border border-caution/30 bg-caution/5 px-3 py-2 text-xs text-caution">
+                  This asset is awaiting an approval decision. Review is not approval, and approval is not publication.
+                </p>
+              ) : null}
+              {asset.lifecycle === "APPROVED" ? (
+                <p className="rounded-md border border-caution/30 bg-caution/5 px-3 py-2 text-xs text-caution">
+                  Approved {asset.approvedAt ? formatDateTime(asset.approvedAt, timeZone) : ""} but not published. Publishing
+                  is a separate recorded decision.
+                </p>
+              ) : null}
+              {asset.lifecycle === "PUBLISHED" ? (
+                <p className="rounded-md border border-positive/30 bg-positive/5 px-3 py-2 text-xs text-positive">
+                  Published {asset.publishedAt ? formatDateTime(asset.publishedAt, timeZone) : ""}. Archiving later will
+                  withdraw it from publication while preserving every version.
+                </p>
+              ) : null}
               <div className="flex flex-wrap gap-2">
                 {actions
                   .filter((action) => allowedTargets[asset.lifecycle]?.includes(action.to))
@@ -143,8 +165,8 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                           type="submit"
                           className={
                             action.tone === "primary"
-                              ? "rounded-lg bg-midnight px-3 py-2 text-xs font-medium text-ivory-50 hover:bg-midnight-800"
-                              : "rounded-lg border border-line bg-white px-3 py-2 text-xs font-medium text-midnight hover:border-gold"
+                              ? "rounded-lg bg-forest px-3 py-2 text-xs font-medium text-ivory-50 hover:bg-forest-800"
+                              : "rounded-lg border border-line bg-white px-3 py-2 text-xs font-medium text-forest hover:border-brass"
                           }
                         >
                           {action.label}
@@ -180,12 +202,12 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                     <p className="text-sm font-medium text-ink">
                       Version {version.versionNumber}
                       {version.isOriginal ? (
-                        <span className="ml-2 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-label text-gold-700">
+                        <span className="ml-2 rounded-full border border-brass/40 bg-brass/10 px-2 py-0.5 text-[10px] uppercase tracking-label text-brass-700">
                           Original
                         </span>
                       ) : null}
                     </p>
-                    <p className="truncate text-xs text-ink-muted">
+                    <p className="break-words text-xs leading-relaxed text-ink-muted">
                       {version.filename} · {formatBytes(version.sizeBytes)} · {version.createdBy.displayName} ·{" "}
                       {formatDateTime(version.createdAt, timeZone)}
                     </p>
@@ -193,7 +215,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                   </div>
                   <a
                     href={`/api/files/${version.id}`}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-midnight underline decoration-gold underline-offset-4"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-forest underline decoration-brass underline-offset-4"
                   >
                     <Download className="h-3.5 w-3.5" /> Download
                   </a>
@@ -202,7 +224,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
             </ul>
             {can(ctx.membership.role, "media.create") ? (
               <details className="border-t border-line/70 px-5 py-3">
-                <summary className="cursor-pointer text-sm font-medium text-midnight">
+                <summary className="cursor-pointer text-sm font-medium text-forest">
                   <span className="inline-flex items-center gap-1.5">
                     <Upload className="h-4 w-4" /> Add a new version
                   </span>
@@ -226,7 +248,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
               <CardBody>
                 <ActionForm action={updateMediaMetaAction} submitLabel="Save metadata" size="sm" variant="secondary">
                   <input type="hidden" name="mediaAssetId" value={asset.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Title" htmlFor="edit-title" required className="md:col-span-2">
                       <Input id="edit-title" name="title" defaultValue={asset.title} required />
                     </Field>
@@ -235,7 +257,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                         <option value="">No service</option>
                         {services.map((service) => (
                           <option key={service.id} value={service.id}>
-                            {service.title}
+                            {formatServiceLabel(service, timeZone)}
                           </option>
                         ))}
                       </Select>
@@ -266,10 +288,10 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
             <CardHeader title="Details" />
             <CardBody>
               <dl className="divide-y divide-line/70">
-                <KeyValue label="Media type">{asset.mediaType.replaceAll("_", " ").toLowerCase()}</KeyValue>
+                <KeyValue label="Media type">{humanize(asset.mediaType)}</KeyValue>
                 <KeyValue label="Service">
                   {asset.service ? (
-                    <Link href={`/services/${asset.service.id}`} className="underline decoration-gold underline-offset-4">
+                    <Link href={`/services/${asset.service.id}`} className="underline decoration-brass underline-offset-4">
                       {asset.service.title}
                     </Link>
                   ) : (
@@ -284,7 +306,9 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                   {asset.approvedBy ? `${asset.approvedBy.displayName} · ${asset.approvedAt ? formatDateTime(asset.approvedAt, timeZone) : ""}` : "—"}
                 </KeyValue>
                 <KeyValue label="Published">
-                  {asset.publishedAt ? formatDateTime(asset.publishedAt, timeZone) : "—"}
+                  {asset.publishingStatus === "PUBLISHED" && asset.publishedAt
+                    ? formatDateTime(asset.publishedAt, timeZone)
+                    : "Not published"}
                 </KeyValue>
                 <KeyValue label="Tags">{asset.tags.length > 0 ? asset.tags.join(", ") : "—"}</KeyValue>
                 <KeyValue label="Description">{asset.description ?? "—"}</KeyValue>
@@ -301,7 +325,7 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                 <ul className="space-y-2">
                   {asset.archives.map((record) => (
                     <li key={record.id}>
-                      <Link href={`/archive/${record.id}`} className="text-sm text-ink underline decoration-gold underline-offset-4">
+                      <Link href={`/archive/${record.id}`} className="text-sm text-ink underline decoration-brass underline-offset-4">
                         {record.title}
                       </Link>
                       <span className="ml-2 font-mono text-[11px] text-ink-soft">{record.referenceCode}</span>

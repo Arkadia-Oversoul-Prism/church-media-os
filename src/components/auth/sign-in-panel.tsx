@@ -92,7 +92,11 @@ export function SignInPanel({
     <div className="space-y-6">
       {error ? <Alert tone="error">{error}</Alert> : null}
 
-      {configError ? <Alert tone="error" title="Identity configuration rejected">{configError}</Alert> : null}
+      {configError ? (
+        <Alert tone="error" title="Institutional sign-in is unavailable">
+          This deployment&apos;s identity configuration could not be verified. Contact your administrator.
+        </Alert>
+      ) : null}
 
       {firebaseConfig ? (
         <form onSubmit={handleFirebaseSignIn} className="space-y-4">
@@ -127,9 +131,10 @@ export function SignInPanel({
           </p>
         </form>
       ) : configError ? null : (
-        <Alert tone="warning" title="Firebase Authentication is not configured">
-          Set the NEXT_PUBLIC_FIREBASE_* and FIREBASE_* environment variables to enable institutional sign-in. Until
-          then, only the isolated demonstration mode below can be used.
+        <Alert tone="warning" title="Institutional sign-in is unavailable">
+          {demoEnabled
+            ? "Institutional sign-in has not been enabled on this deployment. Use the isolated demonstration entrance below."
+            : "Institutional sign-in has not been enabled on this deployment. Contact your administrator."}
         </Alert>
       )}
 
@@ -137,8 +142,8 @@ export function SignInPanel({
         <div className="border-t border-line pt-6">
           <p className="eyebrow mb-2">Demonstration mode</p>
           <p className="mb-4 text-sm text-ink-muted">
-            Enter the seeded demonstration institution as one of its roles. This mode is isolated from Firebase and
-            disabled unless explicitly enabled on the server.
+            Enter the seeded demonstration institution as one of its roles. This mode signs in to isolated
+            demonstration records and is disabled unless explicitly enabled on the server.
           </p>
           <form onSubmit={handleDemoSignIn} className="space-y-4">
             <Field label="Demonstration role" htmlFor="demo-role">
@@ -162,7 +167,7 @@ export function SignInPanel({
                 />
               </Field>
             ) : null}
-            <Button type="submit" variant="gold" className="w-full" disabled={pending !== null}>
+            <Button type="submit" variant="brass" className="w-full" disabled={pending !== null}>
               {pending === "demo" ? "Opening demonstration…" : "Enter demonstration"}
             </Button>
           </form>
@@ -171,7 +176,7 @@ export function SignInPanel({
 
       <p className="text-xs text-ink-soft">
         Setting up a new institution?{" "}
-        <a className="font-medium text-midnight underline decoration-gold underline-offset-4" href="/setup">
+        <a className="font-medium text-forest underline decoration-brass underline-offset-4" href="/setup">
           Use the bootstrap page
         </a>
         . It requires the server-side setup secret.

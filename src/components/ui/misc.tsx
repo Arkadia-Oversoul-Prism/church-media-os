@@ -12,7 +12,7 @@ export function SectionHeading({
   return (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
       <div>
-        <h2 className="font-display text-xl text-midnight">{title}</h2>
+        <h2 className="font-display text-xl text-forest">{title}</h2>
         {description ? <p className="mt-0.5 text-sm text-ink-muted">{description}</p> : null}
       </div>
       {action ? <div>{action}</div> : null}
@@ -32,7 +32,7 @@ export function KeyValue({ label, children }: { label: string; children: ReactNo
 export function Timeline({
   items,
 }: {
-  items: Array<{ id: string; title: ReactNode; meta?: ReactNode; body?: ReactNode; tone?: "default" | "gold" }>;
+  items: Array<{ id: string; title: ReactNode; meta?: ReactNode; body?: ReactNode; tone?: "default" | "brass" }>;
 }) {
   return (
     <ol className="relative space-y-4 border-l border-line pl-5">
@@ -40,7 +40,7 @@ export function Timeline({
         <li key={item.id} className="relative">
           <span
             className={`absolute -left-[1.47rem] top-1.5 h-2 w-2 rounded-full ${
-              item.tone === "gold" ? "bg-gold" : "bg-midnight-600"
+              item.tone === "brass" ? "bg-brass" : "bg-forest-600"
             }`}
           />
           <div className="flex flex-wrap items-baseline justify-between gap-2">
