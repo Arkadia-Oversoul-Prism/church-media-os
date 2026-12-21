@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/context";
+import { readSession } from "@/lib/auth/session";
 import { bootstrapConfigured } from "@/lib/domain/bootstrap";
 import { bootstrapAction } from "@/app/actions/bootstrap";
 import { ActionForm } from "@/components/forms/action-form";
@@ -13,8 +14,11 @@ import { PageHeader } from "@/components/ui/page-header";
 export const metadata: Metadata = { title: "Institution setup" };
 
 export default async function SetupPage() {
-  const viewer = await getViewer();
-  if (!viewer) redirect("/sign-in");
+  const [viewer, identity] = await Promise.all([getViewer(), readSession()]);
+  // The first institution owner has a valid Firebase session before an app User exists.
+  // Permit that verified identity to reach bootstrap; the bootstrap action independently
+  // verifies the same signed session and the server-side setup secret.
+  if (!viewer && !identity) redirect("/sign-in");
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-10 md:px-8">
