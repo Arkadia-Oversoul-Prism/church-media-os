@@ -43,19 +43,19 @@ async function main() {
   const crossTenant = await prisma.$queryRaw<Array<{ invalid: bigint }>>`
     SELECT
       (SELECT COUNT(*) FROM "ProductionTask" t JOIN "Service" s ON s.id = t."serviceId"
-        WHERE t."institutionId" = ${institution.id} AND s."institutionId" <> ${institution.id}) +
+        WHERE t."institutionId" = ${institution.id}::uuid AND s."institutionId" <> ${institution.id}::uuid) +
       (SELECT COUNT(*) FROM "ProductionTask" t JOIN "VolunteerProfile" v ON v.id = t."assigneeVolunteerId"
-        WHERE t."institutionId" = ${institution.id} AND v."institutionId" <> ${institution.id}) +
+        WHERE t."institutionId" = ${institution.id}::uuid AND v."institutionId" <> ${institution.id}::uuid) +
       (SELECT COUNT(*) FROM "ServiceAssignment" a JOIN "Service" s ON s.id = a."serviceId"
-        WHERE a."institutionId" = ${institution.id} AND s."institutionId" <> ${institution.id}) +
+        WHERE a."institutionId" = ${institution.id}::uuid AND s."institutionId" <> ${institution.id}::uuid) +
       (SELECT COUNT(*) FROM "ServiceAssignment" a JOIN "VolunteerProfile" v ON v.id = a."volunteerId"
-        WHERE a."institutionId" = ${institution.id} AND v."institutionId" <> ${institution.id}) +
+        WHERE a."institutionId" = ${institution.id}::uuid AND v."institutionId" <> ${institution.id}::uuid) +
       (SELECT COUNT(*) FROM "ServiceEquipment" se JOIN "Equipment" e ON e.id = se."equipmentId"
-        WHERE se."institutionId" = ${institution.id} AND e."institutionId" <> ${institution.id}) +
+        WHERE se."institutionId" = ${institution.id}::uuid AND e."institutionId" <> ${institution.id}::uuid) +
       (SELECT COUNT(*) FROM "MediaAsset" m JOIN "Service" s ON s.id = m."serviceId"
-        WHERE m."institutionId" = ${institution.id} AND s."institutionId" <> ${institution.id}) +
+        WHERE m."institutionId" = ${institution.id}::uuid AND s."institutionId" <> ${institution.id}::uuid) +
       (SELECT COUNT(*) FROM "ArchiveRecord" a JOIN "MediaAsset" m ON m.id = a."mediaAssetId"
-        WHERE a."institutionId" = ${institution.id} AND m."institutionId" <> ${institution.id}) AS invalid
+        WHERE a."institutionId" = ${institution.id}::uuid AND m."institutionId" <> ${institution.id}::uuid) AS invalid
   `;
   if (Number(crossTenant[0]?.invalid ?? 0) !== 0) {
     throw new Error(`KLCC contains ${crossTenant[0].invalid.toString()} cross-tenant references.`);
