@@ -31,8 +31,8 @@ export default async function NewVolunteerPage() {
       <Card className="max-w-3xl">
         <CardHeader title="Volunteer profile" />
         <CardBody>
-          <ActionForm action={createVolunteerAction} submitLabel="Add volunteer" pendingLabel="Saving…" variant="gold">
-            <div className="grid gap-4 md:grid-cols-2">
+          <ActionForm action={createVolunteerAction} submitLabel="Add volunteer" pendingLabel="Saving…" variant="brass">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Full name" htmlFor="fullName" required className="md:col-span-2">
                 <Input id="fullName" name="fullName" required />
               </Field>

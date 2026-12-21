@@ -318,6 +318,10 @@ export const membershipUpdateSchema = z.object({
   title: optionalText(120),
 });
 
+export const profileSchema = z.object({
+  displayName: text(120),
+});
+
 export const institutionSchema = z.object({
   name: text(160),
   location: text(160),

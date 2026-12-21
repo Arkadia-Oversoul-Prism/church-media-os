@@ -44,6 +44,23 @@ function setConfig(overrides: Partial<Record<(typeof ENV_KEYS)[number], string |
   }
 }
 
+function captureSessionCookie(response: Response) {
+  const header = response.headers.get("set-cookie") ?? "";
+  const [pair] = header.split(";");
+  const separator = pair.indexOf("=");
+  if (separator === -1) return undefined;
+  const name = pair.slice(0, separator);
+  const value = decodeURIComponent(pair.slice(separator + 1));
+  const sameSite = /samesite=([^;]+)/i.exec(header)?.[1]?.toLowerCase();
+  const options = {
+    httpOnly: /httponly/i.test(header),
+    secure: /;\s*secure/i.test(header),
+    sameSite,
+  };
+  cookieJar.set(name, { value, options });
+  return cookieJar.get(name);
+}
+
 function request(idToken: string) {
   return new Request("http://localhost/api/auth/session", {
     method: "POST",
@@ -81,7 +98,7 @@ describe("POST /api/auth/session", () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true });
-    const cookie = cookieJar.get(SESSION_COOKIE);
+    const cookie = captureSessionCookie(response);
     expect(cookie?.options).toMatchObject({ httpOnly: true, sameSite: "lax" });
     await expect(readSession()).resolves.toMatchObject({ uid: "arkadia-user-one", provider: "firebase" });
   });
@@ -155,11 +172,11 @@ describe("POST /api/auth/session", () => {
     const ctx = createSigningContext();
     vi.stubGlobal("fetch", ctx.certFetcher);
 
-    await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-alpha" })));
-    const alpha = cookieJar.get(SESSION_COOKIE)!.value;
+    const first = await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-alpha" })));
+    const alpha = captureSessionCookie(first)!.value;
 
-    await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-beta" })));
-    const beta = cookieJar.get(SESSION_COOKIE)!.value;
+    const second = await POST(request(signFirebaseToken(ctx.privateKey, ctx.kid, { projectId: PROJECT, uid: "uid-beta" })));
+    const beta = captureSessionCookie(second)!.value;
 
     expect(alpha).not.toBe(beta);
     cookieJar.set(SESSION_COOKIE, { value: alpha });

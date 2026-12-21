@@ -58,7 +58,7 @@ export function CheckboxField({
 }) {
   return (
     <label className="flex items-start gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 h-4 w-4 accent-[#C6A15B]" />
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 h-4 w-4 accent-[#B08A4F]" />
       <span>
         {label}
         {hint ? <span className="mt-0.5 block text-xs text-ink-soft">{hint}</span> : null}

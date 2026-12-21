@@ -23,7 +23,7 @@ export default async function SetupPage() {
         title="Set up an institution"
         description="Bootstrap creates the institution, its system roles, its first department and your OWNER membership. It requires the server-side setup secret and can run only once per institution slug."
         actions={
-          <Link className="text-sm text-ink-muted underline decoration-gold underline-offset-4" href="/overview">
+          <Link className="text-sm text-ink-muted underline decoration-brass underline-offset-4" href="/overview">
             Back to application
           </Link>
         }
@@ -41,8 +41,8 @@ export default async function SetupPage() {
             description="All values are stored as configuration and can be changed later in Settings."
           />
           <CardBody>
-            <ActionForm action={bootstrapAction} submitLabel="Create institution" pendingLabel="Creating…" variant="gold">
-              <div className="grid gap-4 md:grid-cols-2">
+            <ActionForm action={bootstrapAction} submitLabel="Create institution" pendingLabel="Creating…" variant="brass">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Field label="Setup secret" htmlFor="setupSecret" required className="md:col-span-2">
                   <Input id="setupSecret" name="setupSecret" type="password" required autoComplete="off" />
                 </Field>

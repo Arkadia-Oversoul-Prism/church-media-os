@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { formatDate, formatDateTime, formatCurrency, utcToZonedDateInput } from "@/lib/format";
+import { formatDate, formatDateTime, formatCurrency, formatServiceLabel, utcToZonedDateInput } from "@/lib/format";
 import { KeyValue, Timeline } from "@/components/ui/misc";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -62,12 +62,12 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
           <>
             <StatusPill value={equipment.condition} />
             <StatusPill value={equipment.custodyStatus} />
-            {equipment.isDemo ? <Badge tone="gold">Demonstration data</Badge> : null}
+            {equipment.isDemo ? <Badge tone="brass">Demonstration data</Badge> : null}
           </>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           <Card>
             <CardHeader
@@ -83,7 +83,7 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
                 canReturn ? (
                   <ActionForm action={returnEquipmentAction} submitLabel="Record return" size="sm" successMessage="Return recorded.">
                     <input type="hidden" name="custodyId" value={openCustody.id} />
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       <Field label="Condition on return" htmlFor="conditionIn" required>
                         <Select id="conditionIn" name="conditionIn" defaultValue={equipment.condition}>
                           <option value="GOOD">Good</option>
@@ -107,10 +107,10 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
                   </p>
                 ) : (
                   <details open>
-                    <summary className="cursor-pointer text-sm font-medium text-midnight">Check out this equipment</summary>
+                    <summary className="cursor-pointer text-sm font-medium text-forest">Check out this equipment</summary>
                     <ActionForm action={checkoutEquipmentAction} submitLabel="Check out" size="sm" compact className="mt-4" resetOnSuccess>
                       <input type="hidden" name="equipmentId" value={equipment.id} />
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <Field label="Holder name" htmlFor="holderName" required>
                           <Input id="holderName" name="holderName" placeholder="Who is taking it?" required />
                         </Field>
@@ -125,7 +125,7 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
                             <option value="">Not for a specific service</option>
                             {services.map((service) => (
                               <option key={service.id} value={service.id}>
-                                {service.title}
+                                {formatServiceLabel(service, timeZone)}
                               </option>
                             ))}
                           </Select>
@@ -169,7 +169,7 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
                         {record.notes ? ` · ${record.notes}` : ""}
                       </span>
                     ),
-                    tone: record.returnedAt ? "default" : "gold",
+                    tone: record.returnedAt ? "default" : "brass",
                   }))}
                 />
               </CardBody>
@@ -198,10 +198,10 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
             )}
             {canMaintain ? (
               <details className="border-t border-line/70 px-5 py-3">
-                <summary className="cursor-pointer text-sm font-medium text-midnight">Add maintenance record</summary>
+                <summary className="cursor-pointer text-sm font-medium text-forest">Add maintenance record</summary>
                 <ActionForm action={addMaintenanceAction} submitLabel="Add record" size="sm" compact className="mt-4" resetOnSuccess>
                   <input type="hidden" name="equipmentId" value={equipment.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Title" htmlFor="maintenance-title" required className="md:col-span-2">
                       <Input id="maintenance-title" name="title" placeholder="Sensor cleaning" required />
                     </Field>
@@ -261,7 +261,7 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
                           <option value="RESOLVED">Resolved</option>
                         </select>
                         <input name="resolutionNotes" placeholder="Resolution notes" className="input h-9 flex-1 text-xs" />
-                        <button type="submit" className="h-9 rounded-lg border border-line px-3 text-xs font-medium text-midnight hover:border-gold">
+                        <button type="submit" className="h-9 rounded-lg border border-line px-3 text-xs font-medium text-forest hover:border-brass">
                           Update
                         </button>
                       </form>
@@ -272,10 +272,10 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
             )}
             {canReport ? (
               <details className="border-t border-line/70 px-5 py-3">
-                <summary className="cursor-pointer text-sm font-medium text-midnight">Report an incident</summary>
+                <summary className="cursor-pointer text-sm font-medium text-forest">Report an incident</summary>
                 <ActionForm action={reportIncidentAction} submitLabel="Record incident" size="sm" compact className="mt-4" resetOnSuccess>
                   <input type="hidden" name="equipmentId" value={equipment.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Title" htmlFor="incident-title" required className="md:col-span-2">
                       <Input id="incident-title" name="title" required />
                     </Field>
@@ -326,7 +326,7 @@ export default async function EquipmentDetailPage({ params }: { params: Promise<
               <CardBody>
                 <ActionForm action={updateEquipmentAction} submitLabel="Save changes" size="sm" variant="secondary">
                   <input type="hidden" name="equipmentId" value={equipment.id} />
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Field label="Asset identifier" htmlFor="edit-assetTag" required>
                       <Input id="edit-assetTag" name="assetTag" defaultValue={equipment.assetTag} required />
                     </Field>

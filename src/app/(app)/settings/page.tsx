@@ -11,6 +11,7 @@ import {
   updateInstitutionAction,
   updateMembershipAction,
   updatePreferencesAction,
+  updateProfileAction,
 } from "@/app/actions/settings";
 import { ActionForm } from "@/components/forms/action-form";
 import { StatusPill } from "@/components/domain/status-pill";
@@ -24,27 +25,42 @@ import { PageHeader } from "@/components/ui/page-header";
 export const metadata: Metadata = { title: "Settings" };
 
 const TABS = [
+  { key: "profile", label: "Profile" },
   { key: "institution", label: "Institution" },
-  { key: "departments", label: "Departments" },
-  { key: "members", label: "Membership" },
-  { key: "preferences", label: "Preferences" },
+  { key: "teams", label: "Teams" },
+  { key: "members", label: "Membership & roles" },
+  { key: "operations", label: "Operations" },
+  { key: "access", label: "Access & security" },
 ] as const;
+
+const TAB_ALIASES: Record<string, (typeof TABS)[number]["key"]> = {
+  departments: "teams",
+  preferences: "operations",
+};
+
+function plural(count: number, singular: string) {
+  return `${count} ${singular}${count === 1 ? "" : "s"}`;
+}
 
 const ROLE_KEYS = ["OWNER", "ADMIN", "DEPARTMENT_LEAD", "VOLUNTEER", "VIEWER"] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const ctx = await requirePageContext();
   const params = await searchParams;
-  const tab = (TABS.some((entry) => entry.key === params.tab) ? params.tab : "institution") as
+  const requested = params.tab ? TAB_ALIASES[params.tab] ?? params.tab : "profile";
+  const tab = (TABS.some((entry) => entry.key === requested) ? requested : "profile") as
+    | "profile"
     | "institution"
-    | "departments"
+    | "teams"
     | "members"
-    | "preferences";
+    | "operations"
+    | "access";
 
   const [settings, memberships] = await Promise.all([getSettings(ctx), listUserInstitutions(ctx)]);
   const canUpdateInstitution = can(ctx.membership.role, "institution.update");
   const canManageDepartments = can(ctx.membership.role, "department.manage");
   const canManageMembers = can(ctx.membership.role, "membership.manage");
+  const isDemoIdentity = ctx.user.firebaseUid.startsWith("demo:");
 
   return (
     <>
@@ -60,7 +76,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             key={entry.key}
             href={`/settings?tab=${entry.key}`}
             className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-              tab === entry.key ? "bg-midnight text-ivory-50" : "text-ink-muted hover:bg-ivory-100"
+              tab === entry.key ? "bg-forest text-ivory-50" : "text-ink-muted hover:bg-ivory-100"
             }`}
           >
             {entry.label}
@@ -68,8 +84,96 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
+          {tab === "profile" ? (
+            <Card>
+              <CardHeader
+                title="Personal identity"
+                description="Your verified identity. Institutional role and department come from your membership, not from this profile."
+              />
+              <CardBody className="space-y-5">
+                <div className="flex items-center gap-4">
+                  <Avatar name={ctx.user.displayName} size="lg" />
+                  <div>
+                    <p className="font-display text-xl text-forest">{ctx.user.displayName}</p>
+                    <p className="text-sm text-ink-muted">{ctx.user.email}</p>
+                  </div>
+                </div>
+                <ActionForm action={updateProfileAction} submitLabel="Save display name" size="sm" variant="secondary">
+                  <Field label="Display name" htmlFor="displayName" required>
+                    <Input id="displayName" name="displayName" defaultValue={ctx.user.displayName} required />
+                  </Field>
+                </ActionForm>
+                <dl className="divide-y divide-line/70 border-t border-line/70 pt-2">
+                  <KeyValue label="Sign-in identity">
+                    {isDemoIdentity ? "Demonstration session" : "Arkadia Sovereign ID"} ·{" "}
+                    {isDemoIdentity ? "no external identity provider" : "verified Firebase subject"}{" "}
+                    <span className="font-mono text-xs text-ink-soft">{ctx.user.firebaseUid.slice(0, 12)}…</span>
+                  </KeyValue>
+                  <KeyValue label="Institutional role">{roleLabel(ctx.membership.role)}</KeyValue>
+                  <KeyValue label="Institution">{ctx.institution.name}</KeyValue>
+                  <KeyValue label="Department">{ctx.institution.departmentName}</KeyValue>
+                </dl>
+              </CardBody>
+            </Card>
+          ) : null}
+
+          {tab === "access" ? (
+            <>
+              <Card>
+                <CardHeader
+                  title="Session and identity"
+                  description="Authentication establishes who you are. Authorization is resolved separately from your membership."
+                />
+                <CardBody>
+                  <dl className="divide-y divide-line/70">
+                    <KeyValue label="Identity provider">
+                      {isDemoIdentity ? "Demonstration mode (no external provider)" : "Arkadia Sovereign ID (shared Firebase project)"}
+                    </KeyValue>
+                    <KeyValue label="Session">Signed, httpOnly cookie · eight-hour expiry</KeyValue>
+                    <KeyValue label="Institution scope">{ctx.institution.name}</KeyValue>
+                    <KeyValue label="Role">{roleLabel(ctx.membership.role)}</KeyValue>
+                  </dl>
+                  <form action="/api/auth/sign-out" method="post" className="mt-4">
+                    <button
+                      type="submit"
+                      className="inline-flex items-center rounded-md border border-line bg-white px-3 py-2 text-sm font-medium text-forest hover:border-critical/60 hover:text-critical"
+                    >
+                      Sign out of this session
+                    </button>
+                  </form>
+                </CardBody>
+              </Card>
+
+              <Card>
+                <CardHeader title="What your role permits" description="Enforced on the server for every protected query and mutation." />
+                <CardBody>
+                  <ul className="divide-y divide-line/70 text-sm">
+                    {[
+                      { label: "Create and update services", allowed: can(ctx.membership.role, "service.create") },
+                      { label: "Create and assign production tasks", allowed: can(ctx.membership.role, "task.create") },
+                      { label: "Check equipment in and out", allowed: can(ctx.membership.role, "equipment.checkout") },
+                      { label: "Resolve equipment incidents", allowed: can(ctx.membership.role, "incident.resolve") },
+                      { label: "Manage volunteers and assignments", allowed: can(ctx.membership.role, "assignment.manage") },
+                      { label: "Approve media", allowed: can(ctx.membership.role, "media.approve") },
+                      { label: "Publish approved media", allowed: can(ctx.membership.role, "media.publish") },
+                      { label: "File institutional archive records", allowed: can(ctx.membership.role, "archive.create") },
+                      { label: "Manage membership and roles", allowed: can(ctx.membership.role, "membership.manage") },
+                    ].map((entry) => (
+                      <li key={entry.label} className="flex items-center justify-between gap-3 py-2">
+                        <span className="text-ink-muted">{entry.label}</span>
+                        <span className={`text-xs font-medium ${entry.allowed ? "text-positive" : "text-ink-soft"}`}>
+                          {entry.allowed ? "Permitted" : "Not permitted"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardBody>
+              </Card>
+            </>
+          ) : null}
+
           {tab === "institution" ? (
             <Card>
               <CardHeader
@@ -79,7 +183,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <CardBody>
                 {canUpdateInstitution ? (
                   <ActionForm action={updateInstitutionAction} submitLabel="Save institution" pendingLabel="Saving…">
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       <Field label="Institution name" htmlFor="name" required className="md:col-span-2">
                         <Input id="name" name="name" defaultValue={settings.institution.name} required />
                       </Field>
@@ -117,7 +221,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </Card>
           ) : null}
 
-          {tab === "departments" ? (
+          {tab === "teams" ? (
             <>
               <Card>
                 <CardHeader title="Departments" description="Departments scope leads and operational assignments." />
@@ -134,13 +238,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                               {!department.isActive ? <span className="ml-2 text-xs text-ink-soft">(inactive)</span> : null}
                             </p>
                             <p className="text-xs text-ink-muted">
-                              {department.description ?? "No description"} · {department._count.memberships} members ·{" "}
-                              {department._count.volunteers} volunteers · {department._count.services} services
+                              {department.description ?? "No description"} · {plural(department._count.memberships, "member")} ·{" "}
+                              {plural(department._count.volunteers, "volunteer")} · {plural(department._count.services, "service")}
                             </p>
                           </div>
                           {canManageDepartments ? (
                             <details>
-                              <summary className="cursor-pointer text-xs text-ink-muted underline decoration-gold underline-offset-4">
+                              <summary className="cursor-pointer text-xs text-ink-muted underline decoration-brass underline-offset-4">
                                 Edit
                               </summary>
                               <div className="mt-3 w-full min-w-[280px] rounded-lg border border-line bg-ivory-50 p-3">
@@ -169,7 +273,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <CardHeader title="Create department" description="For example Media, Sound, Livestream or Photography." />
                   <CardBody>
                     <ActionForm action={createDepartmentAction} submitLabel="Create department" size="sm" resetOnSuccess>
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <Field label="Name" htmlFor="new-department" required>
                           <Input id="new-department" name="name" required />
                         </Field>
@@ -214,13 +318,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         </div>
                         {canManageMembers ? (
                           <details className="mt-2">
-                            <summary className="cursor-pointer text-xs text-ink-muted underline decoration-gold underline-offset-4">
+                            <summary className="cursor-pointer text-xs text-ink-muted underline decoration-brass underline-offset-4">
                               Change role or status
                             </summary>
                             <div className="mt-3 rounded-lg border border-line bg-ivory-50 p-3">
                               <ActionForm action={updateMembershipAction} submitLabel="Update membership" size="sm" compact>
                                 <input type="hidden" name="membershipId" value={membership.id} />
-                                <div className="grid gap-3 md:grid-cols-2">
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                                   <Field label="Role" htmlFor={`role-${membership.id}`} required>
                                     <Select id={`role-${membership.id}`} name="roleKey" defaultValue={membership.role.key}>
                                       {ROLE_KEYS.map((key) => (
@@ -275,7 +379,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   />
                   <CardBody>
                     <ActionForm action={inviteMemberAction} submitLabel="Create membership" size="sm" resetOnSuccess>
-                      <div className="grid gap-3 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <Field label="Email" htmlFor="invite-email" required>
                           <Input id="invite-email" name="email" type="email" required />
                         </Field>
@@ -312,13 +416,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </>
           ) : null}
 
-          {tab === "preferences" ? (
+          {tab === "operations" ? (
             <Card>
               <CardHeader title="Operational preferences" description="Defaults applied when creating services and tasks." />
               <CardBody>
                 {canUpdateInstitution ? (
                   <ActionForm action={updatePreferencesAction} submitLabel="Save preferences" size="sm">
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       <Field label="Default venue" htmlFor="defaultVenue" required>
                         <Input id="defaultVenue" name="defaultVenue" defaultValue={settings.preferences.defaultVenue} required />
                       </Field>
@@ -416,7 +520,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <form action="/api/auth/sign-out" method="post">
                 <button
                   type="submit"
-                  className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-midnight hover:border-critical/60 hover:text-critical"
+                  className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-forest hover:border-critical/60 hover:text-critical"
                 >
                   Sign out
                 </button>

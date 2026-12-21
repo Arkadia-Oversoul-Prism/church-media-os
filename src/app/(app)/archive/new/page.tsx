@@ -11,7 +11,7 @@ import { Alert } from "@/components/ui/misc";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
-import { utcToZonedDateInput } from "@/lib/format";
+import { formatServiceLabel, utcToZonedDateInput } from "@/lib/format";
 
 export const metadata: Metadata = { title: "New archive record" };
 
@@ -41,8 +41,8 @@ export default async function NewArchivePage({
       <Card className="mt-4 max-w-3xl">
         <CardHeader title="Record details" />
         <CardBody>
-          <ActionForm action={createArchiveAction} submitLabel="Create archive record" pendingLabel="Archiving…" variant="gold">
-            <div className="grid gap-4 md:grid-cols-2">
+          <ActionForm action={createArchiveAction} submitLabel="Create archive record" pendingLabel="Archiving…" variant="brass">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <Field label="Title" htmlFor="title" required className="md:col-span-2">
                 <Input id="title" name="title" defaultValue={params.title ?? ""} required />
               </Field>
@@ -70,7 +70,7 @@ export default async function NewArchivePage({
                   <option value="">Not linked to a service</option>
                   {services.map((service) => (
                     <option key={service.id} value={service.id}>
-                      {service.title}
+                      {formatServiceLabel(service, ctx.institution.timezone)}
                     </option>
                   ))}
                 </Select>

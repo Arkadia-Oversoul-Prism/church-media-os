@@ -1,14 +1,14 @@
 export function ProgressBar({
   value,
   label,
-  tone = "gold",
+  tone = "brass",
 }: {
   value: number;
   label?: string;
-  tone?: "gold" | "positive" | "caution";
+  tone?: "brass" | "positive" | "caution";
 }) {
   const clamped = Math.max(0, Math.min(100, Math.round(value)));
-  const barTone = tone === "positive" ? "bg-positive" : tone === "caution" ? "bg-caution" : "bg-gold";
+  const barTone = tone === "positive" ? "bg-positive" : tone === "caution" ? "bg-caution" : "bg-brass";
 
   return (
     <div>
