@@ -18,10 +18,28 @@ jobs:
     name: Typecheck, lint, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      # The integration suite talks to PostgreSQL. Without this service the
+      # tests fail on connection refused, and without the migration step below
+      # they fail on missing tables — both were latent until this repair.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: church_media_os_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d church_media_os_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     env:
       # Isolated, non-production placeholders. No external services or secrets.
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/church_media_os
-      CHURCH_MEDIA_OS_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/church_media_os
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/church_media_os_test
+      CHURCH_MEDIA_OS_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/church_media_os_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/church_media_os_test?schema=public
       AUTH_SECRET: ci-only-secret-not-for-production-use-0000000000000000
       FIREBASE_PROJECT_ID: arkadia-2d4a7
       NEXT_PUBLIC_FIREBASE_API_KEY: ci-placeholder-api-key
@@ -51,6 +69,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Apply migrations to the isolated PostgreSQL service
+        run: npm run db:migrate
 
       - name: Unit and integration tests
         run: npm test
