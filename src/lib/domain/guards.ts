@@ -31,6 +31,15 @@ export async function findVolunteer(ctx: AuthContext, id: string) {
   return volunteer;
 }
 
+export async function findEditorialEntry(ctx: AuthContext, id: string) {
+  const entry = await prisma.editorialEntry.findFirst({
+    where: { id, institutionId: ctx.institution.id },
+    include: { mediaAsset: { select: { id: true, title: true, lifecycle: true } } },
+  });
+  if (!entry) throw new NotFoundError("Calendar entry not found.");
+  return entry;
+}
+
 export async function findMediaAsset(ctx: AuthContext, id: string) {
   const asset = await prisma.mediaAsset.findFirst({ where: { id, institutionId: ctx.institution.id } });
   if (!asset) throw new NotFoundError("Media asset not found.");

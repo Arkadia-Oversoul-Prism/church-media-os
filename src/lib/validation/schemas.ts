@@ -3,6 +3,7 @@ import {
   ArchiveCategory,
   AssignmentStatus,
   Availability,
+  EditorialChannel,
   EquipmentCondition,
   ExperienceLevel,
   IncidentSeverity,
@@ -280,6 +281,39 @@ export const mediaVersionSchema = z.object({
   mediaAssetId: requiredUuid,
   note: optionalText(500),
 });
+
+export const editorialEntrySchema = z
+  .object({
+    title: text(160),
+    brief: optionalText(2000),
+    channel: z.nativeEnum(EditorialChannel),
+    departmentId: optionalUuid,
+    serviceId: optionalUuid,
+    mediaAssetId: optionalUuid,
+    ownerMembershipId: optionalUuid,
+  })
+  .strict();
+
+export const editorialEntryUpdateSchema = editorialEntrySchema
+  .extend({ entryId: requiredUuid })
+  .strict();
+
+export const editorialEntryIdSchema = z.object({ entryId: requiredUuid }).strict();
+
+export const editorialScheduleSchema = z
+  .object({ entryId: requiredUuid, date: dateString, time: timeString })
+  .strict();
+
+export const editorialCancelSchema = z
+  .object({
+    entryId: requiredUuid,
+    reason: z
+      .string()
+      .trim()
+      .min(10, "Give a reason of at least 10 characters so the decision is auditable.")
+      .max(1000),
+  })
+  .strict();
 
 export const archiveInputSchema = z.object({
   title: text(160),
