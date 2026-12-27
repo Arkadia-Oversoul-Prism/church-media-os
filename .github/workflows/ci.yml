@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  # No `branches` filter: it selects on the PR's BASE branch, so a stacked PR
+  # (base = another feature branch) ran neither this job nor validate.yml and
+  # reported nothing about having skipped them. Every pull request is verified.
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
