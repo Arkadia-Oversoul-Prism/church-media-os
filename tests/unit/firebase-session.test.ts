@@ -42,10 +42,27 @@ describe("Firebase application sessions", () => {
     await expect(readSession()).resolves.toMatchObject({ uid: "uid-alpha" });
   });
 
+  // Tampering must change the *signed* data. Flipping the last base64url character of a
+  // 32-byte HMAC only touches its two unused bits, so the decoded signature can be
+  // byte-identical and the tampered cookie is legitimately accepted — that made the old
+  // assertion fail roughly one run in twenty. Tamper with the payload and with a signature
+  // byte that is always significant instead.
   it("rejects a modified cookie", async () => {
     await setFirebaseSession({ uid: "uid-alpha" });
     const cookie = cookieJar.get(SESSION_COOKIE)!.value;
-    cookieJar.set(SESSION_COOKIE, { value: cookie.slice(0, -1) + (cookie.endsWith("a") ? "b" : "a") });
+    const [payload, signature] = cookie.split(".");
+
+    const flipped = (value: string) => `${value[0] === "a" ? "b" : "a"}${value.slice(1)}`;
+    const tamperedPayload = `${flipped(payload)}.${signature}`;
+    const tamperedSignature = `${payload}.${flipped(signature)}`;
+
+    cookieJar.set(SESSION_COOKIE, { value: tamperedPayload });
+    await expect(readSession()).resolves.toBeNull();
+
+    cookieJar.set(SESSION_COOKIE, { value: tamperedSignature });
+    await expect(readSession()).resolves.toBeNull();
+
+    cookieJar.set(SESSION_COOKIE, { value: `${payload}.${signature}.extra` });
     await expect(readSession()).resolves.toBeNull();
   });
 
