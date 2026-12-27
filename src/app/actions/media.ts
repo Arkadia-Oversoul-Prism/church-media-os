@@ -55,6 +55,25 @@ export async function transitionMediaFormAction(formData: FormData): Promise<voi
   const asset = await transitionMedia(ctx, {
     mediaAssetId: String(formData.get("mediaAssetId") ?? ""),
     to: String(formData.get("to") ?? ""),
+    rationale: formData.get("rationale") ?? undefined,
   });
   revalidateMedia(asset.id);
+}
+
+/**
+ * Reviewer decision. Both outcomes travel through `transitionMedia` so there is exactly
+ * one code path that can move an asset out of review.
+ */
+export async function decideMediaReviewAction(_state: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const ctx = await requireActionContext();
+    const decision = String(formData.get("decision") ?? "");
+    const asset = await transitionMedia(ctx, {
+      mediaAssetId: String(formData.get("mediaAssetId") ?? ""),
+      to: decision === "APPROVED" ? "APPROVED" : "ORIGINAL",
+      rationale: formData.get("rationale") ?? undefined,
+    });
+    revalidateMedia(asset.id);
+    return { message: decision === "APPROVED" ? "Approval recorded." : "Changes requested." };
+  });
 }

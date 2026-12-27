@@ -274,6 +274,7 @@ export const mediaMetaSchema = z.object({
 export const mediaTransitionSchema = z.object({
   mediaAssetId: requiredUuid,
   to: z.nativeEnum(MediaLifecycle),
+  rationale: optionalText(2000),
 });
 
 export const mediaVersionSchema = z.object({
