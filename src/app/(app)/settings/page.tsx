@@ -14,7 +14,9 @@ import {
   updateProfileAction,
 } from "@/app/actions/settings";
 import { ActionForm } from "@/components/forms/action-form";
+import { ArkadiaIntegrationPanel } from "@/components/integration/arkadia-integration-panel";
 import { StatusPill } from "@/components/domain/status-pill";
+import { firebaseIdentityConfig } from "@/lib/env";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -30,6 +32,7 @@ const TABS = [
   { key: "teams", label: "Teams" },
   { key: "members", label: "Membership & roles" },
   { key: "operations", label: "Operations" },
+  { key: "arkadia", label: "Arkadia" },
   { key: "access", label: "Access & security" },
 ] as const;
 
@@ -54,6 +57,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     | "teams"
     | "members"
     | "operations"
+    | "arkadia"
     | "access";
 
   const [settings, memberships] = await Promise.all([getSettings(ctx), listUserInstitutions(ctx)]);
@@ -61,6 +65,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const canManageDepartments = can(ctx.membership.role, "department.manage");
   const canManageMembers = can(ctx.membership.role, "membership.manage");
   const isDemoIdentity = ctx.user.firebaseUid.startsWith("demo:");
+  const identityConfig = firebaseIdentityConfig();
 
   return (
     <>
@@ -470,6 +475,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 )}
               </CardBody>
             </Card>
+          ) : null}
+
+          {tab === "arkadia" ? (
+            <ArkadiaIntegrationPanel
+              firebaseConfig={identityConfig.ok ? identityConfig.client : null}
+              sessionKind={isDemoIdentity ? "demo" : "firebase"}
+            />
           ) : null}
         </div>
 
