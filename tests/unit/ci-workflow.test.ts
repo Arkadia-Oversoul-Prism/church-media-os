@@ -14,6 +14,37 @@ const workflowPath = path.resolve(__dirname, "../../.github/workflows/ci.yml");
 const workflow = load(readFileSync(workflowPath, "utf8")) as { jobs: Record<string, Job> };
 const job = workflow.jobs.verify;
 
+const readWorkflow = (file: string) =>
+  load(readFileSync(path.resolve(__dirname, `../../.github/workflows/${file}`), "utf8")) as {
+    on?: unknown;
+    jobs: Record<string, Job>;
+  };
+
+type PullRequestTrigger = { present: boolean; branches?: string[] | null };
+
+/**
+ * GitHub selects `pull_request` workflows on the PR's BASE branch. A `branches`
+ * filter therefore hides the gate from any PR stacked on a feature branch, and
+ * the skipped job reports nothing at all. This mirrors that selection rule:
+ * an absent filter selects every base, an absent trigger selects nothing.
+ */
+const pullRequestTriggerOf = (file: string): PullRequestTrigger => {
+  const triggers = (readWorkflow(file).on ?? {}) as Record<string, unknown>;
+  if (!Object.prototype.hasOwnProperty.call(triggers, "pull_request")) return { present: false };
+  const value = triggers.pull_request;
+  const branches =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? ((value as { branches?: string[] }).branches ?? null)
+      : null;
+  return { present: true, branches };
+};
+
+const selectsPullRequestBase = (trigger: PullRequestTrigger, base: string): boolean => {
+  if (!trigger.present) return false;
+  if (!trigger.branches || trigger.branches.length === 0) return true;
+  return trigger.branches.includes(base);
+};
+
 const indexOfRun = (pattern: RegExp) =>
   job.steps.findIndex((step) => pattern.test(step.run ?? ""));
 
@@ -51,5 +82,39 @@ describe("CI verification job supplies the database its tests need", () => {
     // tests/unit/database-safety.test.ts red. The test database name already
     // contains "church_media_os", so no expectation is needed here.
     expect(job.env?.EXPECTED_DB_NAME).toBeUndefined();
+  });
+});
+
+describe("every pull request is selected for verification, whatever its base branch", () => {
+  const gates = ["ci.yml", "validate.yml"] as const;
+  const stackedBase = "feat/arkadia-readonly-integration-adapter";
+
+  it.each(gates)("%s runs for a pull request based on a feature branch", (file) => {
+    expect(selectsPullRequestBase(pullRequestTriggerOf(file), stackedBase)).toBe(true);
+  });
+
+  it.each(gates)("%s runs for a pull request based on main", (file) => {
+    expect(selectsPullRequestBase(pullRequestTriggerOf(file), "main")).toBe(true);
+  });
+
+  it("still restricts push verification to main so a branch push is not gated twice", () => {
+    for (const file of gates) {
+      const push = (readWorkflow(file).on as { push?: { branches?: string[] } }).push;
+      expect(push?.branches, `${file} must keep a push filter`).toBeDefined();
+      expect(push?.branches).toContain("main");
+    }
+  });
+
+  // Negative control: the detector must report the pre-repair shape as a defect,
+  // otherwise the assertions above would pass on any workflow at all.
+  it("reports the base-filtered shape it replaced as not selecting a stacked PR", () => {
+    const before: PullRequestTrigger = { present: true, branches: ["main"] };
+    expect(selectsPullRequestBase(before, stackedBase)).toBe(false);
+    expect(selectsPullRequestBase(before, "main")).toBe(true);
+  });
+
+  it("reports a workflow with no pull_request trigger as selecting nothing", () => {
+    expect(selectsPullRequestBase({ present: false }, stackedBase)).toBe(false);
+    expect(selectsPullRequestBase({ present: false }, "main")).toBe(false);
   });
 });
