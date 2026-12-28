@@ -25,7 +25,7 @@ export function formatTime(value: Date | string, timeZone = DEFAULT_TIMEZONE): s
   return new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
     timeZone,
   }).format(date);
 }
@@ -104,7 +104,7 @@ export function slugify(value: string): string {
 function tzOffsetMs(date: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,
-    hour12: false,
+    hourCycle: "h23",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -135,7 +135,7 @@ export function utcToZonedInput(value: Date | string, timeZone = DEFAULT_TIMEZON
   const date = typeof value === "string" ? new Date(value) : value;
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
-    hour12: false,
+    hourCycle: "h23",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -152,7 +152,7 @@ export function utcToZonedDateInput(value: Date | string, timeZone = DEFAULT_TIM
 
 export function greetingFor(timeZone = DEFAULT_TIMEZONE): string {
   const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone }).format(new Date()),
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }).format(new Date()),
   );
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";

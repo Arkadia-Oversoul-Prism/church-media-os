@@ -147,6 +147,21 @@ enum ArchiveCategory {
   OTHER
 }
 
+enum EditorialChannel {
+  WEBSITE
+  YOUTUBE
+  SOCIAL
+  NEWSLETTER
+  BROADCAST
+}
+
+enum EditorialStatus {
+  PLANNED
+  SCHEDULED
+  PUBLISHED
+  CANCELLED
+}
+
 model Institution {
   id              String    @id @default(uuid()) @db.Uuid
   slug            String    @unique
@@ -177,6 +192,7 @@ model Institution {
   activity           ActivityEvent[]
   equipmentCustodies EquipmentCustody[]
   maintenanceRecords MaintenanceRecord[]
+  editorialEntries   EditorialEntry[]
 }
 
 model User {
@@ -206,6 +222,7 @@ model User {
   reportedIncidents Incident[]
   activityEvents    ActivityEvent[]
   serviceNotes      ServiceNote[]
+  createdEditorialEntries EditorialEntry[] @relation("EditorialCreatedBy")
 
   @@index([activeInstitutionId])
 }
@@ -242,6 +259,7 @@ model Membership {
   role        Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
   department  Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   tasks       ProductionTask[] @relation("TaskAssignee")
+  editorialEntries EditorialEntry[] @relation("EditorialOwner")
 
   @@unique([institutionId, userId])
   @@index([institutionId, status])
@@ -265,6 +283,7 @@ model Department {
   equipment   Equipment[]
   volunteers  VolunteerProfile[]
   media       MediaAsset[]
+  editorialEntries EditorialEntry[]
 
   @@unique([institutionId, slug])
   @@index([institutionId])
@@ -297,6 +316,7 @@ model Service {
   archives     ArchiveRecord[]
   custody      EquipmentCustody[]
   serviceNotes ServiceNote[]
+  editorialEntries EditorialEntry[]
 
   @@index([institutionId, startsAt])
   @@index([institutionId, status])
@@ -602,6 +622,7 @@ model MediaAsset {
   versions    MediaVersion[]
   reviews     MediaReview[]
   archives    ArchiveRecord[]
+  editorialEntries EditorialEntry[]
 
   @@index([institutionId, lifecycle])
   @@index([institutionId, createdAt])
@@ -702,4 +723,37 @@ model ActivityEvent {
 
   @@index([institutionId, createdAt])
   @@index([entityType, entityId])
+}
+
+model EditorialEntry {
+  id                String          @id @default(uuid()) @db.Uuid
+  institutionId     String          @db.Uuid
+  departmentId      String?         @db.Uuid
+  serviceId         String?         @db.Uuid
+  mediaAssetId      String?         @db.Uuid
+  ownerMembershipId String?         @db.Uuid
+  title             String
+  brief             String?
+  channel           EditorialChannel
+  status            EditorialStatus @default(PLANNED)
+  scheduledFor      DateTime?
+  publishedAt       DateTime?
+  cancelledAt       DateTime?
+  decisionNote      String?
+  createdById       String          @db.Uuid
+  isDemo            Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  institution     Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  department      Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  service         Service?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  mediaAsset      MediaAsset?  @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  ownerMembership Membership?  @relation("EditorialOwner", fields: [ownerMembershipId], references: [id], onDelete: SetNull)
+  createdBy       User         @relation("EditorialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([institutionId, channel, scheduledFor])
+  @@index([institutionId, scheduledFor])
+  @@index([institutionId, status])
+  @@index([departmentId])
 }

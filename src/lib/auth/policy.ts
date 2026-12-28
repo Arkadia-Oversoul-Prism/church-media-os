@@ -35,6 +35,9 @@ export const PERMISSIONS = [
   "archive.read",
   "archive.create",
   "report.read",
+  "calendar.read",
+  "calendar.manage",
+  "calendar.publish",
   "activity.read",
   "overview.read",
 ] as const;
@@ -73,6 +76,9 @@ const DEPARTMENT_LEAD_PERMISSIONS: Permission[] = [
   "archive.read",
   "archive.create",
   "report.read",
+  "calendar.read",
+  "calendar.manage",
+  "calendar.publish",
   "activity.read",
   "overview.read",
 ];
@@ -90,6 +96,7 @@ const VOLUNTEER_PERMISSIONS: Permission[] = [
   "media.create",
   "media.review",
   "archive.read",
+  "calendar.read",
   "overview.read",
 ];
 
@@ -103,6 +110,7 @@ const VIEWER_PERMISSIONS: Permission[] = [
   "media.read",
   "archive.read",
   "report.read",
+  "calendar.read",
   "overview.read",
 ];
 
