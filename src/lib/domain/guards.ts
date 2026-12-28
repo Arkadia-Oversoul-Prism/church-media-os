@@ -52,6 +52,14 @@ export async function findArchiveRecord(ctx: AuthContext, id: string) {
   return record;
 }
 
+export async function findDistributionDestination(ctx: AuthContext, id: string) {
+  const destination = await prisma.distributionDestination.findFirst({
+    where: { id, institutionId: ctx.institution.id },
+  });
+  if (!destination) throw new NotFoundError("Distribution destination not found.");
+  return destination;
+}
+
 export async function findMembership(ctx: AuthContext, id: string) {
   const membership = await prisma.membership.findFirst({
     where: { id, institutionId: ctx.institution.id },
