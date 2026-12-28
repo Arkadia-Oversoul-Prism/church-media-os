@@ -8,6 +8,7 @@ import { getMediaDetail } from "@/lib/domain/media";
 import { listServiceOptions } from "@/lib/domain/services";
 import {
   addMediaVersionAction,
+  decideMediaReviewAction,
   transitionMediaFormAction,
   updateMediaMetaAction,
 } from "@/app/actions/media";
@@ -42,14 +43,15 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
 
   const actions: Array<{ to: string; label: string; allowed: boolean; tone: "primary" | "secondary" }> = [
     { to: "REVIEW", label: "Submit for review", allowed: canSubmitReview, tone: "secondary" },
-    { to: "APPROVED", label: "Approve", allowed: canApprove, tone: "primary" },
     { to: "PUBLISHED", label: "Publish", allowed: canPublish, tone: "primary" },
     { to: "ARCHIVED", label: "Archive", allowed: canArchiveAsset, tone: "secondary" },
   ];
 
+  // Approval and change requests are reviewer decisions; they are recorded through the
+  // decision form so the reviewed version and the rationale are always captured.
   const allowedTargets: Record<string, string[]> = {
     ORIGINAL: ["REVIEW", "ARCHIVED"],
-    REVIEW: ["APPROVED", "ARCHIVED"],
+    REVIEW: ["APPROVED", "ORIGINAL", "ARCHIVED"],
     APPROVED: ["PUBLISHED", "ARCHIVED"],
     PUBLISHED: ["ARCHIVED"],
     ARCHIVED: [],
@@ -186,10 +188,73 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
                   <p className="text-sm text-ink-muted">This asset is archived; no further transitions are available.</p>
                 ) : null}
               </div>
+              {asset.lifecycle === "REVIEW" ? (
+                canApprove ? (
+                  <ActionForm
+                    action={decideMediaReviewAction}
+                    submitLabel="Record decision"
+                    size="sm"
+                    resetOnSuccess
+                    className="rounded-lg border border-line bg-ivory-50 p-4"
+                  >
+                    <input type="hidden" name="mediaAssetId" value={asset.id} />
+                    <Field label="Decision" htmlFor="review-decision" required>
+                      <Select id="review-decision" name="decision" defaultValue="APPROVED">
+                        <option value="APPROVED">
+                          Approve version {asset.versions[0]?.versionNumber ?? 1}
+                        </option>
+                        <option value="CHANGES_REQUESTED">Request changes</option>
+                      </Select>
+                    </Field>
+                    <Field
+                      label="Review note"
+                      htmlFor="review-rationale"
+                      hint="Required when you request changes: the author sees this note and must upload a new version."
+                    >
+                      <Textarea id="review-rationale" name="rationale" rows={3} placeholder="What must change?" />
+                    </Field>
+                  </ActionForm>
+                ) : (
+                  <p className="rounded-md border border-line bg-ivory-100 px-3 py-2 text-xs text-ink-muted">
+                    Your role can submit for review but cannot record the decision. An approver must decide.
+                  </p>
+                )
+              ) : null}
               <p className="text-xs text-ink-soft">
-                Approval records the approver and time. Publishing records the publication time. Archiving preserves
-                every version and file.
+                Approval and change requests are recorded against the exact version reviewed. Publishing records the
+                publication time. Archiving preserves every version and file.
               </p>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Review history"
+              description="Every decision is bound to the version that was reviewed. Decisions are append-only."
+            />
+            <CardBody>
+              {asset.reviews.length === 0 ? (
+                <p className="text-sm text-ink-muted">No review decision has been recorded for this asset.</p>
+              ) : (
+                <ol className="space-y-2">
+                  {asset.reviews.map((review) => (
+                    <li key={review.id} className="rounded-lg border border-line bg-ivory-50 px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={review.decision === "APPROVED" ? "positive" : "caution"}>
+                          {review.decision === "APPROVED" ? "Approved" : "Changes requested"}
+                        </Badge>
+                        <span className="text-xs font-medium text-ink">Version {review.versionNumber}</span>
+                        <span className="text-xs text-ink-muted">· {review.reviewer.displayName}</span>
+                        <span className="text-xs text-ink-soft">· {formatDateTime(review.createdAt, timeZone)}</span>
+                        {review.reviewerId === asset.uploadedById ? <Badge tone="muted">Self-reviewed</Badge> : null}
+                      </div>
+                      {review.rationale ? (
+                        <p className="mt-1 text-xs leading-relaxed text-ink">{review.rationale}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </CardBody>
           </Card>
 
