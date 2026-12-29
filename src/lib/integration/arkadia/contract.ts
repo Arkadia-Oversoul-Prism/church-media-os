@@ -21,17 +21,6 @@ export const ARKADIA_CONTRACT_VERSION_HEADER = "X-Arkadia-Contract-Version";
 export const ARKADIA_REQUEST_ID_HEADER = "X-Request-Id";
 
 /**
- * CONTRACT-02 §6 fixes exactly one failure shape for every `/api/platform/v1`
- * failure: `{"error": {"code", "message", "request_id"}}`. These are the keys
- * the adapter reads, declared here so the dependency on the platform's envelope
- * is stated rather than implied by the parser's control flow. Reading a path the
- * platform does not serve is what made this adapter unable to see the platform's
- * machine code at all.
- */
-export const ARKADIA_ERROR_ENVELOPE_PATH = ["error", "code"] as const;
-export const ARKADIA_ERROR_REQUEST_ID_PATH = ["error", "request_id"] as const;
-
-/**
  * Discovery fans out one installation read per organisation workspace. A caller
  * with a pathological membership count must not turn a page load into an
  * unbounded number of platform requests.

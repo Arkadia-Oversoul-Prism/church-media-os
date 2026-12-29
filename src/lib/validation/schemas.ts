@@ -3,8 +3,6 @@ import {
   ArchiveCategory,
   AssignmentStatus,
   Availability,
-  DeliveryMode,
-  DistributionDestinationStatus,
   EditorialChannel,
   EquipmentCondition,
   ExperienceLevel,
@@ -314,44 +312,6 @@ export const editorialCancelSchema = z
       .string()
       .trim()
       .min(10, "Give a reason of at least 10 characters so the decision is auditable.")
-      .max(1000),
-  })
-  .strict();
-
-export const distributionDestinationSchema = z
-  .object({
-    channel: z.nativeEnum(EditorialChannel),
-    name: text(120),
-    externalRef: optionalText(200),
-    notes: optionalText(1000),
-  })
-  .strict();
-
-export const distributionDestinationIdSchema = z.object({ destinationId: requiredUuid }).strict();
-
-export const distributionDestinationStatusSchema = z
-  .object({ destinationId: requiredUuid, status: z.nativeEnum(DistributionDestinationStatus) })
-  .strict();
-
-export const distributionRecordSchema = z
-  .object({
-    destinationId: requiredUuid,
-    mediaAssetId: requiredUuid,
-    mediaVersionId: requiredUuid,
-    editorialEntryId: optionalUuid,
-    deliveryMode: z.nativeEnum(DeliveryMode),
-    evidenceRef: optionalText(500),
-    note: optionalText(1000),
-  })
-  .strict();
-
-export const distributionWithdrawSchema = z
-  .object({
-    recordId: requiredUuid,
-    reason: z
-      .string()
-      .trim()
-      .min(10, "Give a reason of at least 10 characters so the withdrawal is auditable.")
       .max(1000),
   })
   .strict();
