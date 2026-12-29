@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { recordActivity } from "@/lib/activity";
 import type { AuthContext } from "@/lib/auth/context";
 import { assertDepartmentScope, assertPermission, can, isManager } from "@/lib/auth/policy";
-import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from "@/lib/errors";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from "@/lib/errors";
 import { buildStorageKey, requireStorage } from "@/lib/storage";
 import { zonedInputToUtc } from "@/lib/format";
 import {
@@ -70,6 +70,10 @@ export async function getMediaDetail(ctx: AuthContext, id: string) {
       versions: {
         include: { createdBy: { select: { displayName: true } } },
         orderBy: { versionNumber: "desc" },
+      },
+      reviews: {
+        include: { reviewer: { select: { displayName: true } } },
+        orderBy: { createdAt: "desc" },
       },
       archives: { select: { id: true, title: true, referenceCode: true } },
     },
@@ -250,11 +254,19 @@ export async function addMediaVersion(ctx: AuthContext, raw: Record<string, unkn
 
 const TRANSITIONS: Record<MediaLifecycle, MediaLifecycle[]> = {
   ORIGINAL: ["REVIEW", "ARCHIVED"],
-  REVIEW: ["APPROVED", "ARCHIVED"],
+  // REVIEW -> ORIGINAL is a recorded "changes requested" decision: the asset returns
+  // to its author and a new version must be submitted before it can be approved.
+  REVIEW: ["APPROVED", "ORIGINAL", "ARCHIVED"],
   APPROVED: ["PUBLISHED", "ARCHIVED"],
   PUBLISHED: ["ARCHIVED"],
   ARCHIVED: [],
 };
+
+const MIN_CHANGES_RATIONALE = 10;
+
+function isReviewDecision(from: MediaLifecycle, to: MediaLifecycle): boolean {
+  return from === "REVIEW" && (to === "APPROVED" || to === "ORIGINAL");
+}
 
 export async function transitionMedia(ctx: AuthContext, raw: Record<string, unknown>) {
   const input = parseInput(mediaTransitionSchema, raw);
@@ -267,19 +279,33 @@ export async function transitionMedia(ctx: AuthContext, raw: Record<string, unkn
     );
   }
 
-  const permission =
-    input.to === "REVIEW"
+  const decision = isReviewDecision(asset.lifecycle, input.to);
+
+  const permission = decision
+    ? "media.approve"
+    : input.to === "REVIEW"
       ? "media.review"
-      : input.to === "APPROVED"
-        ? "media.approve"
-        : input.to === "PUBLISHED"
-          ? "media.publish"
-          : "media.archive";
+      : input.to === "PUBLISHED"
+        ? "media.publish"
+        : "media.archive";
 
   assertPermission(ctx.membership.role, permission);
   assertDepartmentScope(ctx.membership.role, ctx.membership.departmentId, asset.departmentId, {
     resourceLabel: "media assets",
   });
+
+  if (decision && input.to === "ORIGINAL") {
+    const rationale = input.rationale?.trim() ?? "";
+    if (rationale.length < MIN_CHANGES_RATIONALE) {
+      throw new AppError("Explain what must change before this asset can be approved.", {
+        status: 422,
+        code: "VALIDATION",
+        fieldErrors: {
+          rationale: [`Give the author at least ${MIN_CHANGES_RATIONALE} characters of guidance.`],
+        },
+      });
+    }
+  }
 
   if (input.to === "REVIEW" && !isManager(ctx.membership.role)) {
     const isUploader = asset.uploadedById === ctx.user.id;
@@ -291,11 +317,70 @@ export async function transitionMedia(ctx: AuthContext, raw: Record<string, unkn
 
   return prisma.$transaction(async (tx) => {
     const now = new Date();
+
+    if (decision) {
+      const reviewed = await tx.mediaVersion.findFirst({
+        where: { mediaAssetId: asset.id },
+        orderBy: { versionNumber: "desc" },
+        select: { id: true, versionNumber: true },
+      });
+      if (!reviewed) {
+        throw new ConflictError("This asset has no stored version to review.");
+      }
+
+      // Optimistic guard: the decision only lands if the asset is still awaiting review,
+      // so two reviewers cannot both record an approval.
+      const guarded = await tx.mediaAsset.updateMany({
+        where: { id: asset.id, institutionId: ctx.institution.id, lifecycle: "REVIEW" },
+        data:
+          input.to === "APPROVED"
+            ? { lifecycle: "APPROVED", approvedById: ctx.user.id, approvedAt: now }
+            : { lifecycle: "ORIGINAL", approvedById: null, approvedAt: null, publishedAt: null },
+      });
+      if (guarded.count !== 1) {
+        throw new ConflictError("This asset was already decided. Reload before recording another decision.");
+      }
+
+      const review = await tx.mediaReview.create({
+        data: {
+          institutionId: ctx.institution.id,
+          mediaAssetId: asset.id,
+          mediaVersionId: reviewed.id,
+          versionNumber: reviewed.versionNumber,
+          reviewerId: ctx.user.id,
+          decision: input.to === "APPROVED" ? "APPROVED" : "CHANGES_REQUESTED",
+          rationale: input.rationale ?? null,
+        },
+      });
+
+      await recordActivity(tx, ctx, {
+        action: input.to === "APPROVED" ? "media.approved" : "media.changes_requested",
+        entityType: "media",
+        entityId: asset.id,
+        summary:
+          input.to === "APPROVED"
+            ? `Approved version ${reviewed.versionNumber} of “${asset.title}”`
+            : `Requested changes to version ${reviewed.versionNumber} of “${asset.title}”`,
+        metadata: {
+          reviewId: review.id,
+          from: asset.lifecycle,
+          to: input.to,
+          decision: review.decision,
+          versionNumber: reviewed.versionNumber,
+          rationale: input.rationale ?? null,
+          // Recorded, not blocked: a single-operator institution must still be able to
+          // approve its own work. The review row keeps the fact visible and auditable.
+          reviewerIsUploader: asset.uploadedById === ctx.user.id,
+        },
+      });
+
+      return tx.mediaAsset.findUniqueOrThrow({ where: { id: asset.id } });
+    }
+
     const updated = await tx.mediaAsset.update({
       where: { id: asset.id },
       data: {
         lifecycle: input.to,
-        ...(input.to === "APPROVED" ? { approvedById: ctx.user.id, approvedAt: now } : {}),
         ...(input.to === "PUBLISHED" ? { publishedAt: now, publishingStatus: "PUBLISHED" as const } : {}),
         ...(input.to === "ARCHIVED"
           ? {

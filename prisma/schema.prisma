@@ -121,6 +121,11 @@ enum PublishingStatus {
   WITHDRAWN
 }
 
+enum ReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
 enum MediaType {
   PHOTO
   VIDEO
@@ -166,6 +171,7 @@ model Institution {
   equipment          Equipment[]
   volunteers         VolunteerProfile[]
   mediaAssets        MediaAsset[]
+  mediaReviews       MediaReview[]
   archives           ArchiveRecord[]
   incidents          Incident[]
   activity           ActivityEvent[]
@@ -192,6 +198,7 @@ model User {
   uploadedMedia     MediaAsset[]        @relation("MediaUploadedBy")
   approvedMedia     MediaAsset[]        @relation("MediaApprovedBy")
   mediaVersions     MediaVersion[]
+  mediaReviews      MediaReview[]       @relation("MediaReviewedBy")
   createdArchives   ArchiveRecord[]
   custodyEvents     EquipmentCustody[]  @relation("CustodyCheckedOutBy")
   returnedCustody   EquipmentCustody[]  @relation("CustodyReturnedBy")
@@ -593,6 +600,7 @@ model MediaAsset {
   uploadedBy  User            @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
   approvedBy  User?           @relation("MediaApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   versions    MediaVersion[]
+  reviews     MediaReview[]
   archives    ArchiveRecord[]
 
   @@index([institutionId, lifecycle])
@@ -615,11 +623,35 @@ model MediaVersion {
   createdById   String   @db.Uuid
   createdAt     DateTime @default(now())
 
-  mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
-  createdBy  User       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  mediaAsset MediaAsset    @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  createdBy  User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  reviews    MediaReview[]
 
   @@unique([mediaAssetId, versionNumber])
   @@index([institutionId])
+}
+
+/// An append-only reviewer decision. Bound to the exact version that was reviewed,
+/// so an approval can never be inherited by a later edit.
+model MediaReview {
+  id             String         @id @default(uuid()) @db.Uuid
+  institutionId  String         @db.Uuid
+  mediaAssetId   String         @db.Uuid
+  mediaVersionId String         @db.Uuid
+  versionNumber  Int
+  reviewerId     String         @db.Uuid
+  decision       ReviewDecision
+  rationale      String?
+  createdAt      DateTime       @default(now())
+
+  institution  Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  mediaAsset   MediaAsset   @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  mediaVersion MediaVersion @relation(fields: [mediaVersionId], references: [id], onDelete: Restrict)
+  reviewer     User         @relation("MediaReviewedBy", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([mediaAssetId, createdAt])
+  @@index([institutionId, decision])
+  @@index([mediaVersionId])
 }
 
 model ArchiveRecord {
