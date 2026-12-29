@@ -12,6 +12,8 @@ export const env = {
   localStorageDir: () => process.env.LOCAL_STORAGE_DIR ?? ".data/uploads",
   maxUploadBytes: () => Number(process.env.MAX_UPLOAD_BYTES ?? 20 * 1024 * 1024),
   firebaseProjectId: () => process.env.FIREBASE_PROJECT_ID ?? "",
+  /** Arkadia One platform origin for the read-only integration adapter. Empty disables the adapter. */
+  arkadiaPlatformBaseUrl: () => (process.env.ARKADIA_PLATFORM_BASE_URL ?? "").trim(),
   firebaseClientEmail: () => process.env.FIREBASE_CLIENT_EMAIL ?? "",
   firebasePrivateKey: () => (process.env.FIREBASE_PRIVATE_KEY ?? "").replace(/\\n/g, "\n"),
   firebaseServiceAccountJson: () => process.env.FIREBASE_SERVICE_ACCOUNT_JSON ?? "",
