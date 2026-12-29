@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Archive,
   BarChart3,
+  CalendarClock,
   CalendarDays,
   Images,
   LayoutDashboard,
@@ -30,6 +31,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/overview", label: "Overview", shortLabel: "Overview", icon: LayoutDashboard },
       { href: "/services", label: "Services", shortLabel: "Services", icon: CalendarDays },
       { href: "/production", label: "Production", shortLabel: "Production", icon: ListChecks },
+      { href: "/calendar", label: "Editorial Calendar", shortLabel: "Calendar", icon: CalendarClock },
       { href: "/equipment", label: "Equipment", shortLabel: "Equipment", icon: Video },
       { href: "/volunteers", label: "Volunteers", shortLabel: "Volunteers", icon: Users },
     ],
