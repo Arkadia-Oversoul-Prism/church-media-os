@@ -1,8 +1,9 @@
 name: Church Media OS validation
 
 on:
+  # No `branches` filter: it selects on the PR's BASE branch, so a stacked PR
+  # ran no validation at all. Every pull request is validated.
   pull_request:
-    branches: [main]
   push:
     branches: [main, 'demo/**']
 
