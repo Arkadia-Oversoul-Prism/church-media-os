@@ -32,6 +32,8 @@ export const PERMISSIONS = [
   "media.approve",
   "media.publish",
   "media.archive",
+  "distribution.read",
+  "distribution.manage",
   "archive.read",
   "archive.create",
   "report.read",

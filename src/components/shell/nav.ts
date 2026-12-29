@@ -7,6 +7,7 @@ import {
   Images,
   LayoutDashboard,
   ListChecks,
+  Send,
   Settings,
   Users,
   Video,
