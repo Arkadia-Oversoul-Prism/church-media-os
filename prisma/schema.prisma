@@ -193,6 +193,8 @@ model Institution {
   equipmentCustodies EquipmentCustody[]
   maintenanceRecords MaintenanceRecord[]
   editorialEntries   EditorialEntry[]
+  distributionDestinations DistributionDestination[]
+  distributionRecords      DistributionRecord[]
 }
 
 model User {
@@ -223,6 +225,8 @@ model User {
   activityEvents    ActivityEvent[]
   serviceNotes      ServiceNote[]
   createdEditorialEntries EditorialEntry[] @relation("EditorialCreatedBy")
+  createdDistributionDestinations DistributionDestination[] @relation("DistributionDestinationCreatedBy")
+  createdDistributionRecords      DistributionRecord[]      @relation("DistributionRecordedBy")
 
   @@index([activeInstitutionId])
 }
@@ -623,6 +627,7 @@ model MediaAsset {
   reviews     MediaReview[]
   archives    ArchiveRecord[]
   editorialEntries EditorialEntry[]
+  distributionRecords DistributionRecord[]
 
   @@index([institutionId, lifecycle])
   @@index([institutionId, createdAt])
@@ -647,6 +652,7 @@ model MediaVersion {
   mediaAsset MediaAsset    @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
   createdBy  User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
   reviews    MediaReview[]
+  distributionRecords DistributionRecord[]
 
   @@unique([mediaAssetId, versionNumber])
   @@index([institutionId])
@@ -751,9 +757,86 @@ model EditorialEntry {
   mediaAsset      MediaAsset?  @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
   ownerMembership Membership?  @relation("EditorialOwner", fields: [ownerMembershipId], references: [id], onDelete: SetNull)
   createdBy       User         @relation("EditorialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  distributionRecords DistributionRecord[]
 
   @@unique([institutionId, channel, scheduledFor])
   @@index([institutionId, scheduledFor])
   @@index([institutionId, status])
   @@index([departmentId])
+}
+
+// Distribution records the fact that a specific, approved media version was delivered
+// to a named external destination. Nothing in this system transmits: a record is either
+// written by a person who delivered the content, or refused. `DeliveryMode.AUTOMATED`
+// exists so the refusal is explicit and testable rather than silently absent.
+enum DistributionDestinationStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum DistributionRecordState {
+  RECORDED
+  WITHDRAWN
+}
+
+enum DeliveryMode {
+  MANUAL
+  AUTOMATED
+}
+
+/// A named external destination for one channel. `externalRef` stays null when the
+/// institution has not recorded the platform's identifier for it; unknown is not zero.
+model DistributionDestination {
+  id            String                        @id @default(uuid()) @db.Uuid
+  institutionId String                        @db.Uuid
+  channel       EditorialChannel
+  name          String
+  externalRef   String?
+  status        DistributionDestinationStatus @default(ACTIVE)
+  notes         String?
+  createdById   String                        @db.Uuid
+  isDemo        Boolean                       @default(false)
+  createdAt     DateTime                      @default(now())
+  updatedAt     DateTime                      @updatedAt
+
+  institution Institution            @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy   User                   @relation("DistributionDestinationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  records     DistributionRecord[]
+
+  @@unique([institutionId, channel, name])
+  @@index([institutionId, status])
+}
+
+/// One delivery of one media version to one destination. The unique pair is the
+/// authority against recording the same delivery twice; a re-publish is a new version.
+model DistributionRecord {
+  id               String                 @id @default(uuid()) @db.Uuid
+  institutionId    String                 @db.Uuid
+  destinationId    String                 @db.Uuid
+  mediaAssetId     String                 @db.Uuid
+  mediaVersionId   String                 @db.Uuid
+  editorialEntryId String?                @db.Uuid
+  deliveryMode     DeliveryMode
+  state            DistributionRecordState @default(RECORDED)
+  evidenceRef      String?
+  note             String?
+  deliveredAt      DateTime?
+  withdrawnAt      DateTime?
+  withdrawalReason String?
+  recordedById     String                 @db.Uuid
+  isDemo           Boolean                @default(false)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  institution    Institution            @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  destination    DistributionDestination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  mediaAsset     MediaAsset              @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  mediaVersion   MediaVersion            @relation(fields: [mediaVersionId], references: [id], onDelete: Restrict)
+  editorialEntry EditorialEntry?          @relation(fields: [editorialEntryId], references: [id], onDelete: SetNull)
+  recordedBy     User                    @relation("DistributionRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@unique([destinationId, mediaVersionId])
+  @@index([institutionId, state])
+  @@index([institutionId, deliveredAt])
+  @@index([mediaAssetId])
 }
