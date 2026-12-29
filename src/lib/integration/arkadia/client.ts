@@ -12,6 +12,8 @@
 import {
   ARKADIA_CONTRACT_VERSION,
   ARKADIA_CONTRACT_VERSION_HEADER,
+  ARKADIA_ERROR_ENVELOPE_PATH,
+  ARKADIA_ERROR_REQUEST_ID_PATH,
   ARKADIA_MAX_RESPONSE_BYTES,
   ARKADIA_PLATFORM_PATH,
   ARKADIA_REQUEST_ID_HEADER,
@@ -54,7 +56,7 @@ export type ArkadiaInstallation = {
   state: string;
 };
 
-type ErrorEnvelope = { code: string | null };
+type ErrorEnvelope = { code: string | null; requestId: string | null };
 
 function defaultRequestId(): string {
   return `cmo-${globalThis.crypto.randomUUID()}`;
@@ -88,29 +90,39 @@ function statusToCode(status: number): ArkadiaFailureCode {
   }
 }
 
+/** Walks a declared key path and returns the string it holds, or null. */
+function readDeclaredPath(body: unknown, path: readonly string[]): string | null {
+  let node: unknown = body;
+  for (const key of path) {
+    if (!node || typeof node !== "object") return null;
+    node = (node as Record<string, unknown>)[key];
+  }
+  return typeof node === "string" && node.length > 0 ? node : null;
+}
+
 /**
- * Reads only the machine code out of the platform error envelope.
+ * Reads the machine code and correlator from a failure body.
  *
- * CONTRACT-02 §6 fixes one shape, `{"error": {"code", ...}}`, and the platform
- * serves nothing else. The `detail` shapes below are read afterwards for a
- * deployment that predates the envelope, so the contract path is consulted
- * first and a legacy body cannot mask a compliant one.
+ * The primary path is the one declared in `contract.ts` and served by the
+ * platform (CONTRACT-02 §6). The FastAPI shapes this adapter was originally
+ * written against (`detail` as a dict, or as a bare string) are still understood,
+ * but only as a fallback: if the platform ever rolls back to them the failure
+ * degrades to a status-derived code instead of losing the machine code entirely.
  */
 function readErrorEnvelope(body: unknown): ErrorEnvelope {
-  if (!body || typeof body !== "object") return { code: null };
-  const error = (body as { error?: unknown }).error;
-  if (error && typeof error === "object") {
-    const code = (error as { code?: unknown }).code;
-    if (typeof code === "string") return { code };
+  if (!body || typeof body !== "object") return { code: null, requestId: null };
+  const code = readDeclaredPath(body, ARKADIA_ERROR_ENVELOPE_PATH);
+  if (code !== null) {
+    return { code, requestId: readDeclaredPath(body, ARKADIA_ERROR_REQUEST_ID_PATH) };
   }
   const detail = (body as { detail?: unknown }).detail;
   if (detail && typeof detail === "object") {
-    const code = (detail as { code?: unknown }).code;
-    if (typeof code === "string") return { code };
+    const legacy = (detail as { code?: unknown }).code;
+    if (typeof legacy === "string") return { code: legacy, requestId: null };
   }
-  if (typeof detail === "string") return { code: detail };
-  const code = (body as { code?: unknown }).code;
-  return { code: typeof code === "string" ? code : null };
+  if (typeof detail === "string") return { code: detail, requestId: null };
+  const bare = (body as { code?: unknown }).code;
+  return { code: typeof bare === "string" ? bare : null, requestId: null };
 }
 
 async function readBoundedText(response: Response): Promise<string | null> {
@@ -196,18 +208,19 @@ export class ArkadiaPlatformClient {
     const echoedRequestId = response.headers.get(ARKADIA_REQUEST_ID_HEADER) ?? requestId;
 
     if (!response.ok) {
-      // The body of an error response is read for its machine code only; a body
-      // we cannot parse must not upgrade or downgrade the status-derived failure.
-      let platformCode: string | null = null;
+      // The body of an error response is read for its machine code and
+      // correlator only; a body we cannot parse must not upgrade or downgrade
+      // the status-derived failure.
+      let envelope: ErrorEnvelope = { code: null, requestId: null };
       try {
-        platformCode = readErrorEnvelope(await response.json()).code;
+        envelope = readErrorEnvelope(await response.json());
       } catch {
-        platformCode = null;
+        envelope = { code: null, requestId: null };
       }
       return platformFailure(statusToCode(response.status), {
         status: response.status,
-        platformCode,
-        requestId: echoedRequestId,
+        platformCode: envelope.code,
+        requestId: envelope.requestId ?? echoedRequestId,
       });
     }
 
