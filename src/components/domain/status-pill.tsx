@@ -51,6 +51,8 @@ const MAP: Record<string, { label: string; tone: BadgeTone }> = {
   DEPARTMENT_LEAD: { label: "Department Lead", tone: "brass" },
   VOLUNTEER: { label: "Volunteer", tone: "neutral" },
   VIEWER: { label: "Viewer", tone: "muted" },
+  RECEIVED: { label: "Received", tone: "caution" },
+  REFUSED: { label: "Refused", tone: "critical" },
 };
 
 export function StatusPill({ value, className = "" }: { value: string; className?: string }) {

@@ -9,6 +9,7 @@ import {
   ListChecks,
   Send,
   Settings,
+  ShieldCheck,
   Users,
   Video,
   Wallet,
@@ -51,6 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/reports", label: "Reports", shortLabel: "Reports", icon: BarChart3 },
       { href: "/finance", label: "Finance", shortLabel: "Finance", icon: Wallet },
+      { href: "/data-protection", label: "Data protection", shortLabel: "Data", icon: ShieldCheck },
       { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
     ],
   },
