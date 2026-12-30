@@ -42,6 +42,8 @@ export const PERMISSIONS = [
   "calendar.publish",
   "activity.read",
   "overview.read",
+  "finance.read",
+  "finance.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -78,6 +80,8 @@ const DEPARTMENT_LEAD_PERMISSIONS: Permission[] = [
   "archive.read",
   "archive.create",
   "report.read",
+  "finance.read",
+  "finance.manage",
   "calendar.read",
   "calendar.manage",
   "calendar.publish",

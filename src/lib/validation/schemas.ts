@@ -3,6 +3,9 @@ import {
   ArchiveCategory,
   AssignmentStatus,
   Availability,
+  BudgetState,
+  CostCategory,
+  CostProvenance,
   DeliveryMode,
   DistributionDestinationStatus,
   EditorialChannel,
@@ -486,3 +489,73 @@ export function requireUpload(file: File | null | undefined, label = "file"): Fi
   }
   return file;
 }
+
+// --- Operational finance and costing (domain 12) ---------------------------
+
+const moneyString = z
+  .string()
+  .trim()
+  .min(1, "Enter an amount.")
+  .max(20, "Enter a smaller amount.");
+
+export const budgetSchema = z
+  .object({
+    name: text(120),
+    departmentId: optionalUuid,
+    periodStart: dateString,
+    periodEnd: dateString,
+    notes: optionalText(2000),
+  })
+  .strict();
+
+export const budgetIdSchema = z.object({ budgetId: requiredUuid }).strict();
+
+export const budgetLineSchema = z
+  .object({
+    budgetId: requiredUuid,
+    category: z.nativeEnum(CostCategory),
+    description: text(200),
+    plannedAmount: moneyString,
+    notes: optionalText(1000),
+  })
+  .strict();
+
+export const costEntrySchema = z
+  .object({
+    budgetLineId: optionalUuid,
+    category: z.nativeEnum(CostCategory).optional(),
+    amount: moneyString,
+    incurredOn: dateString,
+    provenance: z.nativeEnum(CostProvenance),
+    departmentId: optionalUuid,
+    serviceId: optionalUuid,
+    productionTaskId: optionalUuid,
+    editorialEntryId: optionalUuid,
+    vendor: optionalText(160),
+    reference: optionalText(200),
+    note: optionalText(2000),
+  })
+  .strict()
+  .refine((value) => Boolean(value.budgetLineId ?? value.category), {
+    message: "Choose a budget line, or a category for a cost that has no line.",
+    path: ["category"],
+  })
+  .refine((value) => value.provenance !== CostProvenance.RECONSTRUCTED || Boolean(value.reference), {
+    message: "Name the record this cost was reconstructed from.",
+    path: ["reference"],
+  });
+
+export const costVoidSchema = z
+  .object({
+    entryId: requiredUuid,
+    reason: z
+      .string()
+      .trim()
+      .min(10, "Give a reason of at least 10 characters so the void is auditable.")
+      .max(1000),
+  })
+  .strict();
+
+export const budgetStateSchema = z
+  .object({ budgetId: requiredUuid, state: z.nativeEnum(BudgetState) })
+  .strict();
