@@ -54,6 +54,12 @@ export async function findEditorialEntry(ctx: AuthContext, id: string) {
   return entry;
 }
 
+export async function findPostProductionRun(ctx: AuthContext, id: string) {
+  const run = await prisma.postProductionRun.findFirst({ where: { id, institutionId: ctx.institution.id } });
+  if (!run) throw new NotFoundError("Post-production run not found.");
+  return run;
+}
+
 export async function findMediaAsset(ctx: AuthContext, id: string) {
   const asset = await prisma.mediaAsset.findFirst({ where: { id, institutionId: ctx.institution.id } });
   if (!asset) throw new NotFoundError("Media asset not found.");
