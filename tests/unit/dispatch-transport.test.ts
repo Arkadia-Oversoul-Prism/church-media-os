@@ -12,7 +12,7 @@ import {
 
 const SECRET = "unit-only-dispatch-secret-0123456789abcdef";
 const REF = "MEDIAOS_DISPATCH_SECRET_UNIT";
-const env = { [REF]: SECRET } as NodeJS.ProcessEnv;
+const env: Record<string, string | undefined> = { [REF]: SECRET };
 
 const target = (overrides: Partial<Parameters<typeof resolveTransport>[0]> = {}) => ({
   name: "Channel",
@@ -58,22 +58,22 @@ describe("transport configuration", () => {
     // Pointing credentialRef at an unrelated variable must not make it a signing key.
     const wrong = resolveTransport(target({ credentialRef: "DATABASE_URL" }), {
       DATABASE_URL: "postgresql://user:password@db.example.org:5432/app",
-    } as NodeJS.ProcessEnv);
+    });
     expect(!wrong.configured && wrong.code).toBe("CREDENTIAL_NOT_CONFIGURED");
 
-    const missing = resolveTransport(target(), {} as NodeJS.ProcessEnv);
+    const missing = resolveTransport(target(), {});
     expect(!missing.configured && missing.code).toBe("CREDENTIAL_NOT_CONFIGURED");
 
-    const short = resolveTransport(target(), { [REF]: "too-short" } as NodeJS.ProcessEnv);
+    const short = resolveTransport(target(), { [REF]: "too-short" });
     expect(!short.configured && short.code).toBe("CREDENTIAL_NOT_CONFIGURED");
   });
 
   it("bounds the timeout it will accept from the environment", () => {
     expect(configured().timeoutMs).toBe(DEFAULT_TIMEOUT_MS);
     expect(configured()).toBeTruthy();
-    const tiny = resolveTransport(target(), { ...env, MEDIAOS_DISPATCH_TIMEOUT_MS: "5" } as NodeJS.ProcessEnv);
+    const tiny = resolveTransport(target(), { ...env, MEDIAOS_DISPATCH_TIMEOUT_MS: "5" });
     expect(tiny.configured && tiny.timeoutMs).toBe(DEFAULT_TIMEOUT_MS);
-    const huge = resolveTransport(target(), { ...env, MEDIAOS_DISPATCH_TIMEOUT_MS: "999999" } as NodeJS.ProcessEnv);
+    const huge = resolveTransport(target(), { ...env, MEDIAOS_DISPATCH_TIMEOUT_MS: "999999" });
     expect(huge.configured && huge.timeoutMs).toBe(MAX_TIMEOUT_MS);
   });
 });

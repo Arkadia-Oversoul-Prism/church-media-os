@@ -61,7 +61,7 @@ function endpointRefusal(endpoint: URL): string | null {
 
 export function resolveTransport(
   target: DispatchTarget,
-  env: NodeJS.ProcessEnv = process.env,
+  env: Record<string, string | undefined> = process.env,
 ): ResolvedTransport {
   if (target.transport !== "HTTP_WEBHOOK") {
     return {
