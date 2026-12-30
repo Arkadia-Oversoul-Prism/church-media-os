@@ -125,6 +125,8 @@ describe("creative brief", () => {
 describe("project lifecycle", () => {
   it("refuses to plan a project with no brief", async () => {
     const project = await draftProject();
+    // A deliverable is present so the brief is the only missing prerequisite.
+    await addDeliverable(fixture.ctx.OWNER, { projectId: project.id, kind: "VIDEO", title: "Highlights reel" });
 
     await expect(transitionProject(fixture.ctx.OWNER, { projectId: project.id, to: "PLANNED" })).rejects.toBeInstanceOf(
       ConflictError,
