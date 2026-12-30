@@ -9,6 +9,7 @@ import {
   DataSubjectRequestKind,
   DeliveryMode,
   DistributionDestinationStatus,
+  DistributionTransport,
   EditorialChannel,
   EquipmentCondition,
   ExperienceLevel,
@@ -333,8 +334,39 @@ export const distributionDestinationSchema = z
     name: text(120),
     externalRef: optionalText(200),
     notes: optionalText(1000),
+    transport: z.nativeEnum(DistributionTransport).optional(),
+    endpointUrl: optionalText(2000),
+    credentialRef: optionalText(120),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if ((value.transport ?? "MANUAL") !== "HTTP_WEBHOOK") return;
+    if (!value.endpointUrl) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endpointUrl"],
+        message: "A webhook destination needs the URL this system posts a delivery to.",
+      });
+    } else {
+      try {
+        new URL(value.endpointUrl);
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["endpointUrl"],
+          message: "Enter an absolute URL, for example https://publisher.example.org/deliveries.",
+        });
+      }
+    }
+    if (!value.credentialRef) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["credentialRef"],
+        message:
+          "A webhook destination needs the name of the environment variable holding its signing secret.",
+      });
+    }
+  });
 
 export const distributionDestinationIdSchema = z.object({ destinationId: requiredUuid }).strict();
 
@@ -350,6 +382,16 @@ export const distributionRecordSchema = z
     editorialEntryId: optionalUuid,
     deliveryMode: z.nativeEnum(DeliveryMode),
     evidenceRef: optionalText(500),
+    note: optionalText(1000),
+  })
+  .strict();
+
+export const distributionDispatchSchema = z
+  .object({
+    destinationId: requiredUuid,
+    mediaAssetId: requiredUuid,
+    mediaVersionId: requiredUuid,
+    editorialEntryId: optionalUuid,
     note: optionalText(1000),
   })
   .strict();

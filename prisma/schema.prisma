@@ -177,34 +177,35 @@ model Institution {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  roles                    Role[]
-  departments              Department[]
-  memberships              Membership[]
-  users                    User[]
-  services                 Service[]
-  tasks                    ProductionTask[]
-  equipment                Equipment[]
-  volunteers               VolunteerProfile[]
-  mediaAssets              MediaAsset[]
-  mediaReviews             MediaReview[]
-  archives                 ArchiveRecord[]
-  incidents                Incident[]
-  activity                 ActivityEvent[]
-  equipmentCustodies       EquipmentCustody[]
-  maintenanceRecords       MaintenanceRecord[]
-  editorialEntries         EditorialEntry[]
-  projects                 Project[]
-  projectBriefs            CreativeBrief[]
-  projectDeliverables      ProjectDeliverable[]
-  distributionDestinations DistributionDestination[]
-  distributionRecords      DistributionRecord[]
-  budgets                  Budget[]
-  costEntries              CostEntry[]
-  retentionPolicies        RetentionPolicy[]
-  dataSubjectRequests      DataSubjectRequest[]
-  redactionEntries         RedactionEntry[]
-  postProductionRuns       PostProductionRun[]
-  postProductionRecords    PostProductionStageRecord[]
+  roles                        Role[]
+  departments                  Department[]
+  memberships                  Membership[]
+  users                        User[]
+  services                     Service[]
+  tasks                        ProductionTask[]
+  equipment                    Equipment[]
+  volunteers                   VolunteerProfile[]
+  mediaAssets                  MediaAsset[]
+  mediaReviews                 MediaReview[]
+  archives                     ArchiveRecord[]
+  incidents                    Incident[]
+  activity                     ActivityEvent[]
+  equipmentCustodies           EquipmentCustody[]
+  maintenanceRecords           MaintenanceRecord[]
+  editorialEntries             EditorialEntry[]
+  projects                     Project[]
+  projectBriefs                CreativeBrief[]
+  projectDeliverables          ProjectDeliverable[]
+  distributionDestinations     DistributionDestination[]
+  distributionRecords          DistributionRecord[]
+  distributionDispatchAttempts DistributionDispatchAttempt[]
+  budgets                      Budget[]
+  costEntries                  CostEntry[]
+  retentionPolicies            RetentionPolicy[]
+  dataSubjectRequests          DataSubjectRequest[]
+  redactionEntries             RedactionEntry[]
+  postProductionRuns           PostProductionRun[]
+  postProductionRecords        PostProductionStageRecord[]
 }
 
 model User {
@@ -217,40 +218,41 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  activeInstitution               Institution?                @relation(fields: [activeInstitutionId], references: [id], onDelete: SetNull)
+  activeInstitution               Institution?                  @relation(fields: [activeInstitutionId], references: [id], onDelete: SetNull)
   memberships                     Membership[]
   volunteerProfiles               VolunteerProfile[]
-  createdServices                 Service[]                   @relation("ServiceCreatedBy")
-  createdTasks                    ProductionTask[]            @relation("TaskCreatedBy")
+  createdServices                 Service[]                     @relation("ServiceCreatedBy")
+  createdTasks                    ProductionTask[]              @relation("TaskCreatedBy")
   taskNotes                       TaskNote[]
-  uploadedMedia                   MediaAsset[]                @relation("MediaUploadedBy")
-  approvedMedia                   MediaAsset[]                @relation("MediaApprovedBy")
+  uploadedMedia                   MediaAsset[]                  @relation("MediaUploadedBy")
+  approvedMedia                   MediaAsset[]                  @relation("MediaApprovedBy")
   mediaVersions                   MediaVersion[]
-  mediaReviews                    MediaReview[]               @relation("MediaReviewedBy")
+  mediaReviews                    MediaReview[]                 @relation("MediaReviewedBy")
   createdArchives                 ArchiveRecord[]
-  custodyEvents                   EquipmentCustody[]          @relation("CustodyCheckedOutBy")
-  returnedCustody                 EquipmentCustody[]          @relation("CustodyReturnedBy")
+  custodyEvents                   EquipmentCustody[]            @relation("CustodyCheckedOutBy")
+  returnedCustody                 EquipmentCustody[]            @relation("CustodyReturnedBy")
   maintenance                     MaintenanceRecord[]
   reportedIncidents               Incident[]
   activityEvents                  ActivityEvent[]
   serviceNotes                    ServiceNote[]
-  createdEditorialEntries         EditorialEntry[]            @relation("EditorialCreatedBy")
-  createdProjects                 Project[]                   @relation("ProjectCreatedBy")
-  writtenProjectBriefs            CreativeBrief[]             @relation("ProjectBriefWrittenBy")
-  deliveredProjectDeliverables    ProjectDeliverable[]        @relation("DeliverableDeliveredBy")
-  acceptedProjectDeliverables     ProjectDeliverable[]        @relation("DeliverableAcceptedBy")
-  createdDistributionDestinations DistributionDestination[]   @relation("DistributionDestinationCreatedBy")
-  createdDistributionRecords      DistributionRecord[]        @relation("DistributionRecordedBy")
-  createdBudgets                  Budget[]                    @relation("BudgetCreatedBy")
-  createdBudgetLines              BudgetLine[]                @relation("BudgetLineCreatedBy")
-  recordedCostEntries             CostEntry[]                 @relation("CostEntryRecordedBy")
-  createdRetentionPolicies        RetentionPolicy[]           @relation("RetentionPolicyCreatedBy")
-  requestedDataSubjectRequests    DataSubjectRequest[]        @relation("DataSubjectRequestSubject")
-  raisedDataSubjectRequests       DataSubjectRequest[]        @relation("DataSubjectRequestCreatedBy")
-  decidedDataSubjectRequests      DataSubjectRequest[]        @relation("DataSubjectRequestDecidedBy")
-  createdPostProductionRuns       PostProductionRun[]         @relation("PostProductionRunCreatedBy")
-  signedOffPostProductionRuns     PostProductionRun[]         @relation("PostProductionRunSignedOffBy")
-  completedPostProductionStages   PostProductionStageRecord[] @relation("PostProductionStageCompletedBy")
+  createdEditorialEntries         EditorialEntry[]              @relation("EditorialCreatedBy")
+  createdProjects                 Project[]                     @relation("ProjectCreatedBy")
+  writtenProjectBriefs            CreativeBrief[]               @relation("ProjectBriefWrittenBy")
+  deliveredProjectDeliverables    ProjectDeliverable[]          @relation("DeliverableDeliveredBy")
+  acceptedProjectDeliverables     ProjectDeliverable[]          @relation("DeliverableAcceptedBy")
+  createdDistributionDestinations DistributionDestination[]     @relation("DistributionDestinationCreatedBy")
+  createdDistributionRecords      DistributionRecord[]          @relation("DistributionRecordedBy")
+  requestedDistributionDispatches DistributionDispatchAttempt[] @relation("DistributionDispatchRequestedBy")
+  createdBudgets                  Budget[]                      @relation("BudgetCreatedBy")
+  createdBudgetLines              BudgetLine[]                  @relation("BudgetLineCreatedBy")
+  recordedCostEntries             CostEntry[]                   @relation("CostEntryRecordedBy")
+  createdRetentionPolicies        RetentionPolicy[]             @relation("RetentionPolicyCreatedBy")
+  requestedDataSubjectRequests    DataSubjectRequest[]          @relation("DataSubjectRequestSubject")
+  raisedDataSubjectRequests       DataSubjectRequest[]          @relation("DataSubjectRequestCreatedBy")
+  decidedDataSubjectRequests      DataSubjectRequest[]          @relation("DataSubjectRequestDecidedBy")
+  createdPostProductionRuns       PostProductionRun[]           @relation("PostProductionRunCreatedBy")
+  signedOffPostProductionRuns     PostProductionRun[]           @relation("PostProductionRunSignedOffBy")
+  completedPostProductionStages   PostProductionStageRecord[]   @relation("PostProductionStageCompletedBy")
 
   @@index([activeInstitutionId])
 }
@@ -651,16 +653,17 @@ model MediaAsset {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  institution         Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  service             Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  uploadedBy          User                 @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  approvedBy          User?                @relation("MediaApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  institution         Institution                   @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  service             Service?                      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  department          Department?                   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  uploadedBy          User                          @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  approvedBy          User?                         @relation("MediaApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   versions            MediaVersion[]
   reviews             MediaReview[]
   archives            ArchiveRecord[]
   editorialEntries    EditorialEntry[]
   distributionRecords DistributionRecord[]
+  dispatchAttempts    DistributionDispatchAttempt[]
   projectDeliverables ProjectDeliverable[]
   postProductionRuns  PostProductionRun[]
 
@@ -684,10 +687,11 @@ model MediaVersion {
   createdById   String   @db.Uuid
   createdAt     DateTime @default(now())
 
-  mediaAsset            MediaAsset                  @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
-  createdBy             User                        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  mediaAsset            MediaAsset                    @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  createdBy             User                          @relation(fields: [createdById], references: [id], onDelete: Restrict)
   reviews               MediaReview[]
   distributionRecords   DistributionRecord[]
+  dispatchAttempts      DistributionDispatchAttempt[]
   postProductionRecords PostProductionStageRecord[]
 
   @@unique([mediaAssetId, versionNumber])
@@ -821,6 +825,23 @@ enum DeliveryMode {
   AUTOMATED
 }
 
+/// How a destination receives a delivery. `MANUAL` records what a person did
+/// elsewhere; `HTTP_WEBHOOK` means this product transmits the approved version
+/// itself. A destination without a configured transport is not a dispatch target.
+enum DistributionTransport {
+  MANUAL
+  HTTP_WEBHOOK
+}
+
+/// One dispatch attempt. `PENDING` is written before the network call, so a
+/// crashed process leaves evidence rather than a silent gap; only `SUCCEEDED`
+/// may produce a `DistributionRecord`.
+enum DistributionDispatchState {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
 /// A named external destination for one channel. `externalRef` stays null when the
 /// institution has not recorded the platform's identifier for it; unknown is not zero.
 model DistributionDestination {
@@ -831,14 +852,20 @@ model DistributionDestination {
   externalRef   String?
   status        DistributionDestinationStatus @default(ACTIVE)
   notes         String?
+  /// `credentialRef` is the *name* of the environment variable holding the
+  /// signing secret. The secret itself is never stored in this database.
+  transport     DistributionTransport         @default(MANUAL)
+  endpointUrl   String?
+  credentialRef String?
   createdById   String                        @db.Uuid
   isDemo        Boolean                       @default(false)
   createdAt     DateTime                      @default(now())
   updatedAt     DateTime                      @updatedAt
 
-  institution Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  createdBy   User                 @relation("DistributionDestinationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  records     DistributionRecord[]
+  institution      Institution                   @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy        User                          @relation("DistributionDestinationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  records          DistributionRecord[]
+  dispatchAttempts DistributionDispatchAttempt[]
 
   @@unique([institutionId, channel, name])
   @@index([institutionId, status])
@@ -865,17 +892,55 @@ model DistributionRecord {
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
 
-  institution    Institution             @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  destination    DistributionDestination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
-  mediaAsset     MediaAsset              @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
-  mediaVersion   MediaVersion            @relation(fields: [mediaVersionId], references: [id], onDelete: Restrict)
-  editorialEntry EditorialEntry?         @relation(fields: [editorialEntryId], references: [id], onDelete: SetNull)
-  recordedBy     User                    @relation("DistributionRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  institution      Institution                   @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  destination      DistributionDestination       @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  mediaAsset       MediaAsset                    @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  mediaVersion     MediaVersion                  @relation(fields: [mediaVersionId], references: [id], onDelete: Restrict)
+  editorialEntry   EditorialEntry?               @relation(fields: [editorialEntryId], references: [id], onDelete: SetNull)
+  recordedBy       User                          @relation("DistributionRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  dispatchAttempts DistributionDispatchAttempt[]
 
   @@unique([destinationId, mediaVersionId])
   @@index([institutionId, state])
   @@index([institutionId, deliveredAt])
   @@index([mediaAssetId])
+}
+
+/// The ledger of transport attempts. It exists so that "we tried and it failed"
+/// is a recorded fact rather than an absence, and so a re-dispatch is refused
+/// rather than silently duplicating a delivery. A partial unique index in the
+/// migration makes PENDING/SUCCEEDED single-flight per (destination, version).
+model DistributionDispatchAttempt {
+  id             String                    @id @default(uuid()) @db.Uuid
+  institutionId  String                    @db.Uuid
+  destinationId  String                    @db.Uuid
+  mediaAssetId   String                    @db.Uuid
+  mediaVersionId String                    @db.Uuid
+  state          DistributionDispatchState @default(PENDING)
+  transport      DistributionTransport
+  endpointHost   String
+  idempotencyKey String
+  attemptCount   Int                       @default(0)
+  httpStatus     Int?
+  remoteRef      String?
+  errorCode      String?
+  errorMessage   String?
+  requestDigest  String?
+  recordId       String?                   @db.Uuid
+  requestedById  String                    @db.Uuid
+  createdAt      DateTime                  @default(now())
+  completedAt    DateTime?
+
+  institution  Institution             @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  destination  DistributionDestination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  mediaAsset   MediaAsset              @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
+  mediaVersion MediaVersion            @relation(fields: [mediaVersionId], references: [id], onDelete: Restrict)
+  requestedBy  User                    @relation("DistributionDispatchRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  record       DistributionRecord?     @relation(fields: [recordId], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, state])
+  @@index([destinationId, mediaVersionId])
+  @@index([mediaVersionId])
 }
 
 // ---------------------------------------------------------------------------
