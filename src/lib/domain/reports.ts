@@ -1,7 +1,13 @@
 import type { AuthContext } from "@/lib/auth/context";
 import { prisma } from "@/lib/db";
+import { bucketCountFor, measureSeries, seriesBuckets } from "@/lib/domain/report-series";
 
 export type ReportWindow = { days: number; from: Date; to: Date };
+
+/** A nullable timestamp column, narrowed to the instants the filter guarantees are set. */
+function completedInstants(values: readonly (Date | null)[]): Date[] {
+  return values.filter((value): value is Date => value !== null);
+}
 
 export function reportWindow(days: number): ReportWindow {
   const to = new Date();
@@ -34,6 +40,9 @@ export async function getOperationalReports(ctx: AuthContext, days = 90) {
     overdueCustody,
     maintenanceRecords,
     completedWithoutArchive,
+    taskCompletions,
+    mediaApprovals,
+    mediaPublications,
   ] = await Promise.all([
     prisma.service.findMany({
       where: { institutionId: ctx.institution.id, startsAt: { gte: window.from, lte: window.to } },
@@ -152,6 +161,21 @@ export async function getOperationalReports(ctx: AuthContext, days = 90) {
         archives: { none: {} },
       },
     }),
+    prisma.productionTask.findMany({
+      where: {
+        institutionId: ctx.institution.id,
+        completedAt: { gte: window.from, lte: window.to },
+      },
+      select: { completedAt: true },
+    }),
+    prisma.mediaAsset.findMany({
+      where: { institutionId: ctx.institution.id, approvedAt: { gte: window.from, lte: window.to } },
+      select: { approvedAt: true },
+    }),
+    prisma.mediaAsset.findMany({
+      where: { institutionId: ctx.institution.id, publishedAt: { gte: window.from, lte: window.to } },
+      select: { publishedAt: true },
+    }),
   ]);
 
   const serviceRows = services.map((service) => {
@@ -215,8 +239,68 @@ export async function getOperationalReports(ctx: AuthContext, days = 90) {
     incidentsByEquipment.set(key, entry);
   }
 
+  const timeZone = ctx.institution.timezone;
+  const buckets = seriesBuckets(window.from, window.to, timeZone, bucketCountFor(days));
+  const series = {
+    timeZone,
+    buckets: buckets.map((bucket, index) => ({ index, ...bucket })),
+    measures: [
+      measureSeries(
+        "services",
+        "Services held",
+        "services",
+        services.map((row) => row.startsAt),
+        window.from,
+        window.to,
+        timeZone,
+        buckets,
+      ),
+      measureSeries(
+        "tasksCompleted",
+        "Tasks completed",
+        "tasks",
+        completedInstants(taskCompletions.map((row) => row.completedAt)),
+        window.from,
+        window.to,
+        timeZone,
+        buckets,
+      ),
+      measureSeries(
+        "mediaApproved",
+        "Media approved",
+        "assets",
+        completedInstants(mediaApprovals.map((row) => row.approvedAt)),
+        window.from,
+        window.to,
+        timeZone,
+        buckets,
+      ),
+      measureSeries(
+        "mediaPublished",
+        "Media published",
+        "assets",
+        completedInstants(mediaPublications.map((row) => row.publishedAt)),
+        window.from,
+        window.to,
+        timeZone,
+        buckets,
+      ),
+      measureSeries(
+        "incidents",
+        "Incidents reported",
+        "incidents",
+        incidents.map((row) => row.occurredAt),
+        window.from,
+        window.to,
+        timeZone,
+        buckets,
+      ),
+    ],
+  };
+
   return {
     window,
+    series,
     services: serviceRows,
     serviceSummary: {
       count: serviceRows.length,
@@ -277,6 +361,8 @@ export async function getOperationalReports(ctx: AuthContext, days = 90) {
       "Attendance, giving and streaming analytics are not collected by Church Media OS.",
       "Volunteer hours are not tracked; participation is measured by recorded assignments.",
       "Maintenance cost totals include only records where a cost was entered.",
+      "A trend compares the window's second half with its first half; a window with no observations in its first half reports UNKNOWN, not 0%.",
+      "The series counts events that happened in the window. It is not a forecast and holds no seasonality model.",
     ],
   };
 }
