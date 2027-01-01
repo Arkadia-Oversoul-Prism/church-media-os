@@ -1,18 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Newsreader } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const sans = Inter({
-  subsets: ["latin"],
+// Self-hosted so the production build never fetches fonts.googleapis.com: a
+// build-time third-party fetch made `next build` fail whenever the runner could
+// not reach Google, and the failure is not attributable to any source change.
+const sans = localFont({
+  src: "./fonts/inter-latin-variable.woff2",
   variable: "--font-sans",
   display: "swap",
+  weight: "100 900",
 });
 
-const display = Newsreader({
-  subsets: ["latin"],
+const display = localFont({
+  src: "./fonts/newsreader-latin-variable.woff2",
   variable: "--font-display",
   display: "swap",
-  weight: ["400", "500", "600"],
+  weight: "200 800",
 });
 
 export const metadata: Metadata = {
