@@ -44,6 +44,8 @@ export const PERMISSIONS = [
   "overview.read",
   "finance.read",
   "finance.manage",
+  "data.protection.read",
+  "data.protection.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

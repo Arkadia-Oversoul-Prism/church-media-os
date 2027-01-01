@@ -197,6 +197,9 @@ model Institution {
   distributionRecords      DistributionRecord[]
   budgets                  Budget[]
   costEntries              CostEntry[]
+  retentionPolicies        RetentionPolicy[]
+  dataSubjectRequests      DataSubjectRequest[]
+  redactionEntries         RedactionEntry[]
 }
 
 model User {
@@ -232,6 +235,10 @@ model User {
   createdBudgets                  Budget[]                  @relation("BudgetCreatedBy")
   createdBudgetLines              BudgetLine[]              @relation("BudgetLineCreatedBy")
   recordedCostEntries             CostEntry[]               @relation("CostEntryRecordedBy")
+  createdRetentionPolicies        RetentionPolicy[]         @relation("RetentionPolicyCreatedBy")
+  requestedDataSubjectRequests    DataSubjectRequest[]      @relation("DataSubjectRequestSubject")
+  raisedDataSubjectRequests       DataSubjectRequest[]      @relation("DataSubjectRequestCreatedBy")
+  decidedDataSubjectRequests      DataSubjectRequest[]      @relation("DataSubjectRequestDecidedBy")
 
   @@index([activeInstitutionId])
 }
@@ -975,4 +982,87 @@ model CostEntry {
   @@index([institutionId, state])
   @@index([budgetLineId])
   @@index([serviceId])
+}
+
+// ---------------------------------------------------------------------------
+// Domain 13 - data protection: retention policy, subject requests, redaction
+// ledger. Erasure here is redaction to a non-identifying tombstone, never a
+// row deletion: the accountability record has to survive the erasure.
+// ---------------------------------------------------------------------------
+
+enum DataSubjectRequestKind {
+  EXPORT
+  ERASURE
+}
+
+enum DataSubjectRequestState {
+  RECEIVED
+  APPROVED
+  REFUSED
+  COMPLETED
+}
+
+enum RetentionClass {
+  ACTIVITY_AUDIT
+  MEDIA_METADATA
+  PERSON_CONTACT
+  INCIDENT_REPORT
+}
+
+model RetentionPolicy {
+  id             String         @id @default(uuid()) @db.Uuid
+  institutionId  String         @db.Uuid
+  retentionClass RetentionClass
+  retainDays     Int
+  basis          String
+  createdById    String         @db.Uuid
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  institution Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("RetentionPolicyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([institutionId, retentionClass])
+}
+
+model DataSubjectRequest {
+  id            String                  @id @default(uuid()) @db.Uuid
+  institutionId String                  @db.Uuid
+  subjectUserId String                  @db.Uuid
+  kind          DataSubjectRequestKind
+  state         DataSubjectRequestState @default(RECEIVED)
+  reason        String?
+  decisionNote  String?
+  decidedById   String?                 @db.Uuid
+  decidedAt     DateTime?
+  completedAt   DateTime?
+  createdById   String                  @db.Uuid
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  institution Institution      @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  subject     User             @relation("DataSubjectRequestSubject", fields: [subjectUserId], references: [id], onDelete: Cascade)
+  createdBy   User             @relation("DataSubjectRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  decidedBy   User?            @relation("DataSubjectRequestDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  redactions  RedactionEntry[]
+
+  @@index([institutionId, state])
+  @@index([subjectUserId])
+}
+
+model RedactionEntry {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  requestId     String   @db.Uuid
+  entityType    String
+  entityId      String   @db.Uuid
+  field         String
+  priorPresence String
+  createdAt     DateTime @default(now())
+
+  institution Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  request     DataSubjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId])
+  @@index([institutionId, entityType, entityId])
 }

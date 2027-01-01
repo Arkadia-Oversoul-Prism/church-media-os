@@ -6,6 +6,7 @@ import {
   BudgetState,
   CostCategory,
   CostProvenance,
+  DataSubjectRequestKind,
   DeliveryMode,
   DistributionDestinationStatus,
   EditorialChannel,
@@ -17,6 +18,7 @@ import {
   MediaLifecycle,
   MediaType,
   MembershipStatus,
+  RetentionClass,
   RoleKey,
   ServiceStatus,
   TaskPriority,
@@ -558,4 +560,58 @@ export const costVoidSchema = z
 
 export const budgetStateSchema = z
   .object({ budgetId: requiredUuid, state: z.nativeEnum(BudgetState) })
+  .strict();
+
+// ---------------------------------------------------------------------------
+// Domain 13 - data protection
+// ---------------------------------------------------------------------------
+
+export const retentionPolicySchema = z
+  .object({
+    retentionClass: z.nativeEnum(RetentionClass),
+    retainDays: z.coerce
+      .number()
+      .int("Use whole days.")
+      .min(1, "Zero days would be a deletion policy; declare at least one day.")
+      .max(3650, "Declare at most ten years."),
+    basis: text(500),
+  })
+  .strict();
+
+export const dataSubjectRequestSchema = z
+  .object({
+    subjectUserId: requiredUuid,
+    kind: z.nativeEnum(DataSubjectRequestKind),
+    reason: optionalText(500),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.kind === DataSubjectRequestKind.ERASURE && (value.reason ?? "").trim().length < 10) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reason"],
+        message: "An erasure request needs a recorded reason of at least 10 characters.",
+      });
+    }
+  });
+
+export const dataSubjectDecisionSchema = z
+  .object({
+    requestId: requiredUuid,
+    decision: z.enum(["APPROVE", "REFUSE"]),
+    note: optionalText(1000),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.decision === "REFUSE" && (value.note ?? "").trim().length < 10) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["note"],
+        message: "A refusal needs a recorded reason of at least 10 characters.",
+      });
+    }
+  });
+
+export const completeDataSubjectRequestSchema = z
+  .object({ requestId: requiredUuid })
   .strict();
