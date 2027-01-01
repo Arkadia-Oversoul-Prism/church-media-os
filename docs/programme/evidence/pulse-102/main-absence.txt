@@ -1,0 +1,11 @@
+# domain files on main vs chain tip (git cat-file -e)
+src/lib/domain/finance.ts                                                main=ABSENT
+src/lib/domain/projects.ts                                               main=ABSENT
+src/lib/domain/post-production.ts                                        main=ABSENT
+src/lib/domain/distribution-dispatch.ts                                  main=ABSENT
+src/lib/domain/data-protection.ts                                        main=ABSENT
+src/app/(app)/finance/page.tsx                                           main=ABSENT
+src/app/(app)/projects/page.tsx                                          main=ABSENT
+tests/acceptance/domain-coverage.test.ts                                 main=ABSENT
+tests/acceptance/operational-workflow.test.ts                            main=ABSENT
+prisma/migrations/20261230120000_operational_finance/migration.sql       main=ABSENT

@@ -1,0 +1,29 @@
+# CI chain reproduced locally on the composed tree (disposable postgres:17, ci.yml env)
+
+commit: 3c55ab60825c754172f63045b1aae2c0f1a2b195
+--- generate
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Need your database queries to be 1000x faster? Accelerate offers you that and more: https://pris.ly/tip-2-accelerate
+
+--- typecheck
+npm notice run church-media-os@0.1.0 typecheck
+npm notice run tsc --noEmit
+--- lint
+npm notice run church-media-os@0.1.0 lint
+npm notice run eslint .
+--- migrate
+  └─ 20261231120000_distribution_dispatch/
+    └─ migration.sql
+      
+All migrations have been successfully applied.
+--- test
+      Tests  380 passed (380)
+   Start at  17:11:25
+   Duration  26.26s (transform 601ms, setup 182ms, collect 2.36s, tests 18.39s, environment 5ms, prepare 1.67s)
+
+--- build
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
