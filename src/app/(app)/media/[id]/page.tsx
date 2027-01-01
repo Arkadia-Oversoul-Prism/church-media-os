@@ -382,6 +382,43 @@ export default async function MediaDetailPage({ params }: { params: Promise<{ id
           </Card>
 
           <Card>
+            <CardHeader
+              title="Post-production"
+              description="The craft pipeline for this asset, and the version any sign-off was given against."
+            />
+            <CardBody className="space-y-2">
+              {asset.postProductionRuns.length === 0 ? (
+                <p className="text-sm text-ink-muted">
+                  This asset has no post-production run.{" "}
+                  <Link href="/post-production" className="underline decoration-brass underline-offset-4">
+                    Start one
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {asset.postProductionRuns.map((run) => (
+                    <li key={run.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <Link
+                        href={`/post-production/${run.id}`}
+                        className="text-sm text-ink underline decoration-brass underline-offset-4"
+                      >
+                        Run · {formatDateTime(run.createdAt, timeZone)}
+                      </Link>
+                      <span className="flex items-center gap-2">
+                        {run.signedOffVersionNumber ? (
+                          <span className="text-xs text-ink-soft">signed off at v{run.signedOffVersionNumber}</span>
+                        ) : null}
+                        <StatusPill value={run.state} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
+
+          <Card>
             <CardHeader title="Archive links" description="Institutional records referencing this asset." />
             <CardBody>
               {asset.archives.length === 0 ? (

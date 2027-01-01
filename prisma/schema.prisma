@@ -203,6 +203,8 @@ model Institution {
   retentionPolicies        RetentionPolicy[]
   dataSubjectRequests      DataSubjectRequest[]
   redactionEntries         RedactionEntry[]
+  postProductionRuns       PostProductionRun[]
+  postProductionRecords    PostProductionStageRecord[]
 }
 
 model User {
@@ -215,37 +217,40 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  activeInstitution               Institution?              @relation(fields: [activeInstitutionId], references: [id], onDelete: SetNull)
+  activeInstitution               Institution?                @relation(fields: [activeInstitutionId], references: [id], onDelete: SetNull)
   memberships                     Membership[]
   volunteerProfiles               VolunteerProfile[]
-  createdServices                 Service[]                 @relation("ServiceCreatedBy")
-  createdTasks                    ProductionTask[]          @relation("TaskCreatedBy")
+  createdServices                 Service[]                   @relation("ServiceCreatedBy")
+  createdTasks                    ProductionTask[]            @relation("TaskCreatedBy")
   taskNotes                       TaskNote[]
-  uploadedMedia                   MediaAsset[]              @relation("MediaUploadedBy")
-  approvedMedia                   MediaAsset[]              @relation("MediaApprovedBy")
+  uploadedMedia                   MediaAsset[]                @relation("MediaUploadedBy")
+  approvedMedia                   MediaAsset[]                @relation("MediaApprovedBy")
   mediaVersions                   MediaVersion[]
-  mediaReviews                    MediaReview[]             @relation("MediaReviewedBy")
+  mediaReviews                    MediaReview[]               @relation("MediaReviewedBy")
   createdArchives                 ArchiveRecord[]
-  custodyEvents                   EquipmentCustody[]        @relation("CustodyCheckedOutBy")
-  returnedCustody                 EquipmentCustody[]        @relation("CustodyReturnedBy")
+  custodyEvents                   EquipmentCustody[]          @relation("CustodyCheckedOutBy")
+  returnedCustody                 EquipmentCustody[]          @relation("CustodyReturnedBy")
   maintenance                     MaintenanceRecord[]
   reportedIncidents               Incident[]
   activityEvents                  ActivityEvent[]
   serviceNotes                    ServiceNote[]
-  createdEditorialEntries         EditorialEntry[]          @relation("EditorialCreatedBy")
-  createdProjects                 Project[]                 @relation("ProjectCreatedBy")
-  writtenProjectBriefs            CreativeBrief[]           @relation("ProjectBriefWrittenBy")
-  deliveredProjectDeliverables    ProjectDeliverable[]      @relation("DeliverableDeliveredBy")
-  acceptedProjectDeliverables     ProjectDeliverable[]      @relation("DeliverableAcceptedBy")
-  createdDistributionDestinations DistributionDestination[] @relation("DistributionDestinationCreatedBy")
-  createdDistributionRecords      DistributionRecord[]      @relation("DistributionRecordedBy")
-  createdBudgets                  Budget[]                  @relation("BudgetCreatedBy")
-  createdBudgetLines              BudgetLine[]              @relation("BudgetLineCreatedBy")
-  recordedCostEntries             CostEntry[]               @relation("CostEntryRecordedBy")
-  createdRetentionPolicies        RetentionPolicy[]         @relation("RetentionPolicyCreatedBy")
-  requestedDataSubjectRequests    DataSubjectRequest[]      @relation("DataSubjectRequestSubject")
-  raisedDataSubjectRequests       DataSubjectRequest[]      @relation("DataSubjectRequestCreatedBy")
-  decidedDataSubjectRequests      DataSubjectRequest[]      @relation("DataSubjectRequestDecidedBy")
+  createdEditorialEntries         EditorialEntry[]            @relation("EditorialCreatedBy")
+  createdProjects                 Project[]                   @relation("ProjectCreatedBy")
+  writtenProjectBriefs            CreativeBrief[]             @relation("ProjectBriefWrittenBy")
+  deliveredProjectDeliverables    ProjectDeliverable[]        @relation("DeliverableDeliveredBy")
+  acceptedProjectDeliverables     ProjectDeliverable[]        @relation("DeliverableAcceptedBy")
+  createdDistributionDestinations DistributionDestination[]   @relation("DistributionDestinationCreatedBy")
+  createdDistributionRecords      DistributionRecord[]        @relation("DistributionRecordedBy")
+  createdBudgets                  Budget[]                    @relation("BudgetCreatedBy")
+  createdBudgetLines              BudgetLine[]                @relation("BudgetLineCreatedBy")
+  recordedCostEntries             CostEntry[]                 @relation("CostEntryRecordedBy")
+  createdRetentionPolicies        RetentionPolicy[]           @relation("RetentionPolicyCreatedBy")
+  requestedDataSubjectRequests    DataSubjectRequest[]        @relation("DataSubjectRequestSubject")
+  raisedDataSubjectRequests       DataSubjectRequest[]        @relation("DataSubjectRequestCreatedBy")
+  decidedDataSubjectRequests      DataSubjectRequest[]        @relation("DataSubjectRequestDecidedBy")
+  createdPostProductionRuns       PostProductionRun[]         @relation("PostProductionRunCreatedBy")
+  signedOffPostProductionRuns     PostProductionRun[]         @relation("PostProductionRunSignedOffBy")
+  completedPostProductionStages   PostProductionStageRecord[] @relation("PostProductionStageCompletedBy")
 
   @@index([activeInstitutionId])
 }
@@ -657,6 +662,7 @@ model MediaAsset {
   editorialEntries    EditorialEntry[]
   distributionRecords DistributionRecord[]
   projectDeliverables ProjectDeliverable[]
+  postProductionRuns  PostProductionRun[]
 
   @@index([institutionId, lifecycle])
   @@index([institutionId, createdAt])
@@ -678,10 +684,11 @@ model MediaVersion {
   createdById   String   @db.Uuid
   createdAt     DateTime @default(now())
 
-  mediaAsset          MediaAsset           @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
-  createdBy           User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  reviews             MediaReview[]
-  distributionRecords DistributionRecord[]
+  mediaAsset            MediaAsset                  @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  createdBy             User                        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  reviews               MediaReview[]
+  distributionRecords   DistributionRecord[]
+  postProductionRecords PostProductionStageRecord[]
 
   @@unique([mediaAssetId, versionNumber])
   @@index([institutionId])
@@ -1187,4 +1194,81 @@ model ProjectDeliverable {
   @@index([institutionId, state])
   @@index([projectId])
   @@index([mediaAssetId])
+}
+
+// ---------------------------------------------------------------------------
+// Post-production workflows (directive deliverable 2, domain 8).
+//
+// A run tracks one asset through the craft stages that sit between an upload and
+// a review. Everything the pipeline reports is derived from append-only stage
+// records: a stage with no record is PENDING, never "complete", and a record is
+// STALE when a prerequisite stage was revised after it. Quality control is bound
+// to the exact version it was signed off against, so a sign-off can never be
+// inherited by a later edit, and the person who finished the work cannot be the
+// person who signs it off.
+// ---------------------------------------------------------------------------
+
+enum PostProductionStage {
+  INGEST
+  EDIT
+  GRAPHICS
+  COLOR
+  AUDIO_MIX
+  FINISH
+  QUALITY_CHECK
+}
+
+enum PostProductionRunState {
+  OPEN
+  COMPLETE
+  ABANDONED
+}
+
+model PostProductionRun {
+  id                     String                 @id @default(uuid()) @db.Uuid
+  institutionId          String                 @db.Uuid
+  mediaAssetId           String                 @db.Uuid
+  state                  PostProductionRunState @default(OPEN)
+  completedAt            DateTime?
+  signedOffById          String?                @db.Uuid
+  signedOffAt            DateTime?
+  signedOffVersionNumber Int?
+  abandonedAt            DateTime?
+  abandonmentReason      String?
+  createdById            String                 @db.Uuid
+  isDemo                 Boolean                @default(false)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  institution Institution                 @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  mediaAsset  MediaAsset                  @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  createdBy   User                        @relation("PostProductionRunCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  signedOffBy User?                       @relation("PostProductionRunSignedOffBy", fields: [signedOffById], references: [id], onDelete: SetNull)
+  records     PostProductionStageRecord[]
+
+  @@index([institutionId, state])
+  @@index([mediaAssetId])
+}
+
+/// One completion of one stage. Never updated or deleted: a revised stage is a new
+/// row, and the earlier row is the record of what was done the first time.
+model PostProductionStageRecord {
+  id             String              @id @default(uuid()) @db.Uuid
+  institutionId  String              @db.Uuid
+  runId          String              @db.Uuid
+  stage          PostProductionStage
+  note           String
+  mediaVersionId String?             @db.Uuid
+  versionNumber  Int?
+  completedById  String              @db.Uuid
+  completedAt    DateTime            @default(now())
+
+  institution  Institution       @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  run          PostProductionRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  mediaVersion MediaVersion?     @relation(fields: [mediaVersionId], references: [id], onDelete: SetNull)
+  completedBy  User              @relation("PostProductionStageCompletedBy", fields: [completedById], references: [id], onDelete: Restrict)
+
+  @@index([runId, stage])
+  @@index([institutionId])
+  @@index([mediaVersionId])
 }

@@ -20,6 +20,7 @@ import {
   MembershipStatus,
   ProjectDeliverableKind,
   ProjectDeliverableState,
+  PostProductionStage,
   ProjectStatus,
   RetentionClass,
   RoleKey,
@@ -697,3 +698,24 @@ export const projectTransitionSchema = z
     reason: optionalText(1000),
   })
   .strict();
+
+// --- Post-production workflows (domain 8) ----------------------------------
+
+export const postProductionStartSchema = z.object({ mediaAssetId: requiredUuid }).strict();
+
+export const postProductionRecordSchema = z
+  .object({
+    runId: requiredUuid,
+    stage: z.nativeEnum(PostProductionStage),
+    note: text(2000),
+  })
+  .strict();
+
+export const postProductionAbandonSchema = z
+  .object({
+    runId: requiredUuid,
+    reason: text(2000),
+  })
+  .strict();
+
+export const postProductionHandoffSchema = z.object({ runId: requiredUuid }).strict();
