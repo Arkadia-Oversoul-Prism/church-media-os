@@ -1,11 +1,28 @@
-# Pulse 102 — Nine Media OS pull requests were merged, and `main` received none of them
+# Pulse 103 — Nine Media OS pull requests were merged, and `main` received none of them
 
 **Programme:** Arkadia Ecosystem Integration Programme (`ARK-ECOSYSTEM-001`)
-**Pulse:** 102
+**Pulse:** 103
 **Sandbox:** fresh session; all three canonical repositories re-read from GitHub before any work
 **Deliverable:** Media OS (Deliverable 2) — incomplete product workflows (directive §F rank 6, with the
 integration failure of nine merged PRs as its cause)
 **Repository:** `Arkadia-Oversoul-Prism/church-media-os`
+
+---
+
+## 0. This pulse is 103, not 102 — and that is a recorded collision
+
+This session began at **17:06Z** on 2027-01-01. A **concurrent sandbox had already claimed pulse 102**
+at **16:26Z**, appending `## 23. Current authoritative state — measured by pulse 102` to the register
+on `Arkadia-Oversoul-Prism/Arkadia` branch `feat/platform-universal-entity-composition-01` (PR #918,
+open). Its section is about the universal-entity composition and does not describe this work.
+
+Two sandboxes therefore ran overlapping pulses, which directive §C forbids. It was not visible from
+this session when the work started — the register on `main` said pulse 96 — and it was found by reading
+the **open branches'** register copies, not `main`'s. The later claim is renumbered rather than the
+earlier one: **renumbering another pulse's record would rewrite a measurement this pulse did not take.**
+
+Recorded so that a future pulse does not read "pulse 102" in this repository's history and conclude the
+Arkadia entity work and the Media OS composition were the same pulse. They were not.
 
 ---
 
@@ -122,7 +139,7 @@ A green default branch and an empty queue are not evidence that merged work is p
 ## 7. Directive §J report
 
 **PROGRAMME:** Arkadia Ecosystem Integration Programme (`ARK-ECOSYSTEM-001`)
-**PULSE:** 102
+**PULSE:** 103
 **SANDBOX:** fresh session; `main`, the open queues and CI re-read from GitHub before any mutation
 **DELIVERABLE:** Media OS (Deliverable 2)
 **REPOSITORY:** `Arkadia-Oversoul-Prism/church-media-os`
@@ -136,7 +153,7 @@ paths; five forward migrations; two conflicts resolved to the stack side and pro
 files; production build compiled.
 **CI:** read after the push; recorded in PR #30. G5 is **UNKNOWN** until then, not claimed.
 **PR:** `Arkadia-Oversoul-Prism/church-media-os#30` — **draft**, base `main`.
-**EVIDENCE:** `docs/programme/evidence/pulse-102/` (`derivation.txt`, `new-files-on-main.txt`,
+**EVIDENCE:** `docs/programme/evidence/pulse-103/` (`derivation.txt`, `new-files-on-main.txt`,
 `main-absence.txt`, `verification.txt`).
 **GATES CLOSED:** none (G2 evidence strengthened; nothing merges).
 **GATES OPEN:** G5 (this head), G6 deployed leg, G7, G8, G9, G10; CONTRACT-01/02 unratified.
