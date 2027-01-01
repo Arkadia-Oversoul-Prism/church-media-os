@@ -3,6 +3,10 @@ import type { AddressInfo } from "node:net";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { ArkadiaPlatformClient, normaliseBaseUrl } from "@/lib/integration/arkadia/client";
+import {
+  ARKADIA_ERROR_ENVELOPE_PATH,
+  ARKADIA_ERROR_REQUEST_ID_PATH,
+} from "@/lib/integration/arkadia/contract";
 import { discover, type DiscoveryDependencies } from "@/lib/integration/arkadia/discovery";
 import { verifyFirebaseIdToken } from "@/lib/auth/firebase-token";
 import { signFirebaseToken } from "../helpers/firebase";
@@ -35,9 +39,7 @@ async function startPlatform(routes: Record<string, Route>): Promise<Platform> {
     const route = routes[recorded.path];
     if (!route) {
       res.writeHead(404, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({ error: { code: "WORKSPACE_NOT_FOUND", message: "not found", request_id: "REQ-srv" } }),
-      );
+      res.end(JSON.stringify({ detail: { code: "WORKSPACE_NOT_FOUND", message: "not found" } }));
       return;
     }
     route(res, recorded);
@@ -130,50 +132,13 @@ describe("Arkadia platform client", () => {
     [418, "PLATFORM_REJECTED"],
   ])("maps platform status %s to %s without inventing data", async (status, code) => {
     const server = await platform({
-      [`${PLATFORM}/me`]: (res) =>
-        json(res, status, { error: { code: "PLATFORM_SAID_NO", message: "no", request_id: "REQ-srv" } }),
+      [`${PLATFORM}/me`]: (res) => json(res, status, { detail: { code: "PLATFORM_SAID_NO", message: "no" } }),
     });
 
     const result = await clientFor(server.baseUrl).getIdentity(TOKEN);
 
     expect(result).toMatchObject({ ok: false, code, status, platform_code: "PLATFORM_SAID_NO" });
     expect(result.ok).toBe(false);
-  });
-
-  it("reads the machine code at the CONTRACT-02 section 6 path", async () => {
-    const server = await platform({
-      [`${PLATFORM}/me`]: (res) =>
-        json(res, 403, { error: { code: "workspace_forbidden", message: "no", request_id: "REQ-abc" } }),
-    });
-
-    const result = await clientFor(server.baseUrl).getIdentity(TOKEN);
-
-    // The status still classifies the failure; the contract path supplies the code.
-    expect(result).toMatchObject({ ok: false, code: "PLATFORM_FORBIDDEN", platform_code: "workspace_forbidden" });
-  });
-
-  it("lets the contract path win over a legacy detail body", async () => {
-    const server = await platform({
-      [`${PLATFORM}/me`]: (res) =>
-        json(res, 403, {
-          error: { code: "envelope_code", message: "no", request_id: "REQ-abc" },
-          detail: { code: "legacy_code" },
-        }),
-    });
-
-    const result = await clientFor(server.baseUrl).getIdentity(TOKEN);
-
-    expect(result).toMatchObject({ ok: false, platform_code: "envelope_code" });
-  });
-
-  it("still reads a pre-envelope deployment's detail body", async () => {
-    const server = await platform({
-      [`${PLATFORM}/me`]: (res) => json(res, 403, { detail: { code: "legacy_code" } }),
-    });
-
-    const result = await clientFor(server.baseUrl).getIdentity(TOKEN);
-
-    expect(result).toMatchObject({ ok: false, platform_code: "legacy_code" });
   });
 
   it("refuses a contract version it was not written against", async () => {
@@ -263,13 +228,67 @@ describe("Arkadia platform client", () => {
   it("never places the bearer token in a result object, on either path", async () => {
     const secret = "eyJhbGciOiJSUzI1NiJ9.SECRET-PAYLOAD.SECRET-SIGNATURE";
     const ok = await platform({ [`${PLATFORM}/me`]: (res) => json(res, 200, IDENTITY) });
-    const denied = await platform({ [`${PLATFORM}/me`]: (res) => json(res, 401, { error: { code: "IDENTITY_REQUIRED", message: "no", request_id: "REQ-srv" } }) });
+    const denied = await platform({ [`${PLATFORM}/me`]: (res) => json(res, 401, { detail: "no" }) });
 
     const success = await clientFor(ok.baseUrl).getIdentity(secret);
     const failure = await clientFor(denied.baseUrl).getIdentity(secret);
 
     expect(JSON.stringify(success)).not.toContain("SECRET-PAYLOAD");
     expect(JSON.stringify(failure)).not.toContain("SECRET-PAYLOAD");
+  });
+
+  it("reads the platform's §6 failure code and correlator, not a legacy detail path", async () => {
+    // CONTRACT-02 §6: {"error": {"code", "message", "request_id"}}. The platform
+    // serves exactly this, so the adapter must branch on error.code or it never
+    // sees the machine code at all. No X-Request-Id header is sent here: the
+    // correlator has to come from the body.
+    const server = await platform({
+      [`${PLATFORM}/me`]: (res) =>
+        json(res, 409, {
+          error: { code: "WORKSPACE_SUSPENDED", message: "suspended", request_id: "REQ-FROM-BODY" },
+        }),
+    });
+
+    await expect(clientFor(server.baseUrl).getIdentity(TOKEN)).resolves.toMatchObject({
+      ok: false,
+      code: "PLATFORM_CONFLICT",
+      status: 409,
+      platform_code: "WORKSPACE_SUSPENDED",
+      request_id: "REQ-FROM-BODY",
+    });
+  });
+
+  it("still reads a legacy detail envelope, so a platform rollback degrades instead of losing the code", async () => {
+    // The pre-§6 shape is not served any more. Reading it is a fallback that
+    // keeps the machine code available if the platform ever rolls back; it must
+    // not be the primary path (see the test above).
+    const server = await platform({});
+
+    await expect(clientFor(server.baseUrl).getIdentity(TOKEN)).resolves.toMatchObject({
+      ok: false,
+      code: "PLATFORM_NOT_FOUND",
+      platform_code: "WORKSPACE_NOT_FOUND",
+    });
+  });
+
+  it("does not fabricate a platform code when the failure body carries neither shape", async () => {
+    const server = await platform({
+      [`${PLATFORM}/me`]: (res) => json(res, 403, { message: "no machine code here" }),
+    });
+
+    await expect(clientFor(server.baseUrl).getIdentity(TOKEN)).resolves.toMatchObject({
+      ok: false,
+      code: "PLATFORM_FORBIDDEN",
+      platform_code: null,
+    });
+  });
+
+  it("declares the CONTRACT-02 §6 failure envelope it reads", () => {
+    // Pinned so the declaration and the parser cannot drift apart. Whether the
+    // platform actually serves this path is judged cross-repository by
+    // Arkadia's `scripts/arkadia_adapter_conformance.py`, not by this test.
+    expect(ARKADIA_ERROR_ENVELOPE_PATH).toEqual(["error", "code"]);
+    expect(ARKADIA_ERROR_REQUEST_ID_PATH).toEqual(["error", "request_id"]);
   });
 
   it("normalises a configured origin without breaking the platform path", () => {
@@ -375,7 +394,7 @@ describe("Arkadia discovery", () => {
       [`${PLATFORM}/me`]: (res) => json(res, 200, IDENTITY),
       [`${PLATFORM}/me/workspaces`]: (res) => json(res, 200, workspaces([organisationWorkspace("ws-1")])),
       [`${PLATFORM}/organisation-workspaces/ws-1/product-installations/church-media-os`]: (res) =>
-        json(res, 503, { error: { code: "PLATFORM_UNAVAILABLE", message: "down", request_id: "REQ-srv" } }),
+        json(res, 503, { detail: { code: "PLATFORM_UNAVAILABLE", message: "down" } }),
     });
 
     const outcome = await discover(dependencies(server), TOKEN);

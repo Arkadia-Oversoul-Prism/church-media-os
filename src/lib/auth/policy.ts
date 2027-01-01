@@ -81,6 +81,7 @@ const DEPARTMENT_LEAD_PERMISSIONS: Permission[] = [
   "calendar.read",
   "calendar.manage",
   "calendar.publish",
+  "distribution.read",
   "activity.read",
   "overview.read",
 ];
@@ -99,6 +100,7 @@ const VOLUNTEER_PERMISSIONS: Permission[] = [
   "media.review",
   "archive.read",
   "calendar.read",
+  "distribution.read",
   "overview.read",
 ];
 
@@ -113,6 +115,7 @@ const VIEWER_PERMISSIONS: Permission[] = [
   "archive.read",
   "report.read",
   "calendar.read",
+  "distribution.read",
   "overview.read",
 ];
 
