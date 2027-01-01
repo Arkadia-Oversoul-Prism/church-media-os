@@ -3,8 +3,13 @@ import {
   ArchiveCategory,
   AssignmentStatus,
   Availability,
+  BudgetState,
+  CostCategory,
+  CostProvenance,
+  DataSubjectRequestKind,
   DeliveryMode,
   DistributionDestinationStatus,
+  DistributionTransport,
   EditorialChannel,
   EquipmentCondition,
   ExperienceLevel,
@@ -14,6 +19,11 @@ import {
   MediaLifecycle,
   MediaType,
   MembershipStatus,
+  ProjectDeliverableKind,
+  ProjectDeliverableState,
+  PostProductionStage,
+  ProjectStatus,
+  RetentionClass,
   RoleKey,
   ServiceStatus,
   TaskPriority,
@@ -324,8 +334,39 @@ export const distributionDestinationSchema = z
     name: text(120),
     externalRef: optionalText(200),
     notes: optionalText(1000),
+    transport: z.nativeEnum(DistributionTransport).optional(),
+    endpointUrl: optionalText(2000),
+    credentialRef: optionalText(120),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if ((value.transport ?? "MANUAL") !== "HTTP_WEBHOOK") return;
+    if (!value.endpointUrl) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endpointUrl"],
+        message: "A webhook destination needs the URL this system posts a delivery to.",
+      });
+    } else {
+      try {
+        new URL(value.endpointUrl);
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["endpointUrl"],
+          message: "Enter an absolute URL, for example https://publisher.example.org/deliveries.",
+        });
+      }
+    }
+    if (!value.credentialRef) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["credentialRef"],
+        message:
+          "A webhook destination needs the name of the environment variable holding its signing secret.",
+      });
+    }
+  });
 
 export const distributionDestinationIdSchema = z.object({ destinationId: requiredUuid }).strict();
 
@@ -341,6 +382,16 @@ export const distributionRecordSchema = z
     editorialEntryId: optionalUuid,
     deliveryMode: z.nativeEnum(DeliveryMode),
     evidenceRef: optionalText(500),
+    note: optionalText(1000),
+  })
+  .strict();
+
+export const distributionDispatchSchema = z
+  .object({
+    destinationId: requiredUuid,
+    mediaAssetId: requiredUuid,
+    mediaVersionId: requiredUuid,
+    editorialEntryId: optionalUuid,
     note: optionalText(1000),
   })
   .strict();
@@ -486,3 +537,227 @@ export function requireUpload(file: File | null | undefined, label = "file"): Fi
   }
   return file;
 }
+
+// --- Operational finance and costing (domain 12) ---------------------------
+
+const moneyString = z
+  .string()
+  .trim()
+  .min(1, "Enter an amount.")
+  .max(20, "Enter a smaller amount.");
+
+export const budgetSchema = z
+  .object({
+    name: text(120),
+    departmentId: optionalUuid,
+    periodStart: dateString,
+    periodEnd: dateString,
+    notes: optionalText(2000),
+  })
+  .strict();
+
+export const budgetIdSchema = z.object({ budgetId: requiredUuid }).strict();
+
+export const budgetLineSchema = z
+  .object({
+    budgetId: requiredUuid,
+    category: z.nativeEnum(CostCategory),
+    description: text(200),
+    plannedAmount: moneyString,
+    notes: optionalText(1000),
+  })
+  .strict();
+
+export const costEntrySchema = z
+  .object({
+    budgetLineId: optionalUuid,
+    category: z.nativeEnum(CostCategory).optional(),
+    amount: moneyString,
+    incurredOn: dateString,
+    provenance: z.nativeEnum(CostProvenance),
+    departmentId: optionalUuid,
+    serviceId: optionalUuid,
+    productionTaskId: optionalUuid,
+    editorialEntryId: optionalUuid,
+    vendor: optionalText(160),
+    reference: optionalText(200),
+    note: optionalText(2000),
+  })
+  .strict()
+  .refine((value) => Boolean(value.budgetLineId ?? value.category), {
+    message: "Choose a budget line, or a category for a cost that has no line.",
+    path: ["category"],
+  })
+  .refine((value) => value.provenance !== CostProvenance.RECONSTRUCTED || Boolean(value.reference), {
+    message: "Name the record this cost was reconstructed from.",
+    path: ["reference"],
+  });
+
+export const costVoidSchema = z
+  .object({
+    entryId: requiredUuid,
+    reason: z
+      .string()
+      .trim()
+      .min(10, "Give a reason of at least 10 characters so the void is auditable.")
+      .max(1000),
+  })
+  .strict();
+
+export const budgetStateSchema = z
+  .object({ budgetId: requiredUuid, state: z.nativeEnum(BudgetState) })
+  .strict();
+
+// ---------------------------------------------------------------------------
+// Domain 13 - data protection
+// ---------------------------------------------------------------------------
+
+export const retentionPolicySchema = z
+  .object({
+    retentionClass: z.nativeEnum(RetentionClass),
+    retainDays: z.coerce
+      .number()
+      .int("Use whole days.")
+      .min(1, "Zero days would be a deletion policy; declare at least one day.")
+      .max(3650, "Declare at most ten years."),
+    basis: text(500),
+  })
+  .strict();
+
+export const dataSubjectRequestSchema = z
+  .object({
+    subjectUserId: requiredUuid,
+    kind: z.nativeEnum(DataSubjectRequestKind),
+    reason: optionalText(500),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.kind === DataSubjectRequestKind.ERASURE && (value.reason ?? "").trim().length < 10) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reason"],
+        message: "An erasure request needs a recorded reason of at least 10 characters.",
+      });
+    }
+  });
+
+export const dataSubjectDecisionSchema = z
+  .object({
+    requestId: requiredUuid,
+    decision: z.enum(["APPROVE", "REFUSE"]),
+    note: optionalText(1000),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.decision === "REFUSE" && (value.note ?? "").trim().length < 10) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["note"],
+        message: "A refusal needs a recorded reason of at least 10 characters.",
+      });
+    }
+  });
+
+export const completeDataSubjectRequestSchema = z
+  .object({ requestId: requiredUuid })
+  .strict();
+
+// --- Production projects and briefs (domain 3) -----------------------------
+
+export const projectCreateSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(2, "Enter a project code of at least 2 characters.")
+      .max(24, "Use 24 characters or fewer.")
+      .regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, "Use letters, numbers and hyphens only."),
+    title: text(160),
+    summary: optionalText(2000),
+    departmentId: optionalUuid,
+    ownerMembershipId: optionalUuid,
+    startsAt: optionalDateString,
+    dueAt: optionalDateString,
+  })
+  .strict()
+  .refine((value) => !value.startsAt || !value.dueAt || value.dueAt >= value.startsAt, {
+    message: "The due date cannot be before the start date.",
+    path: ["dueAt"],
+  });
+
+export const projectUpdateSchema = z
+  .object({
+    projectId: requiredUuid,
+    title: text(160),
+    summary: optionalText(2000),
+    ownerMembershipId: optionalUuid,
+    startsAt: optionalDateString,
+    dueAt: optionalDateString,
+  })
+  .strict()
+  .refine((value) => !value.startsAt || !value.dueAt || value.dueAt >= value.startsAt, {
+    message: "The due date cannot be before the start date.",
+    path: ["dueAt"],
+  });
+
+export const projectBriefSchema = z
+  .object({
+    projectId: requiredUuid,
+    objective: text(1000),
+    audience: text(400),
+    keyMessage: text(400),
+    constraints: optionalText(2000),
+    references: optionalText(2000),
+  })
+  .strict();
+
+export const projectDeliverableSchema = z
+  .object({
+    projectId: requiredUuid,
+    kind: z.nativeEnum(ProjectDeliverableKind),
+    title: text(160),
+    quantity: z.preprocess(
+      (value) => (value === "" || value === null || value === undefined ? 1 : Number(value)),
+      z.number().int().min(1, "At least one.").max(1000),
+    ),
+    dueAt: optionalDateString,
+  })
+  .strict();
+
+export const projectDeliverableTransitionSchema = z
+  .object({
+    deliverableId: requiredUuid,
+    to: z.nativeEnum(ProjectDeliverableState),
+    mediaAssetId: optionalUuid,
+    deliveryNote: optionalText(1000),
+  })
+  .strict();
+
+export const projectTransitionSchema = z
+  .object({
+    projectId: requiredUuid,
+    to: z.nativeEnum(ProjectStatus),
+    reason: optionalText(1000),
+  })
+  .strict();
+
+// --- Post-production workflows (domain 8) ----------------------------------
+
+export const postProductionStartSchema = z.object({ mediaAssetId: requiredUuid }).strict();
+
+export const postProductionRecordSchema = z
+  .object({
+    runId: requiredUuid,
+    stage: z.nativeEnum(PostProductionStage),
+    note: text(2000),
+  })
+  .strict();
+
+export const postProductionAbandonSchema = z
+  .object({
+    runId: requiredUuid,
+    reason: text(2000),
+  })
+  .strict();
+
+export const postProductionHandoffSchema = z.object({ runId: requiredUuid }).strict();

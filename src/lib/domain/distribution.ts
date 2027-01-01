@@ -7,6 +7,7 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { recordActivity } from "@/lib/activity";
+import { resolveTransport } from "@/lib/dispatch/transport";
 import type { AuthContext } from "@/lib/auth/context";
 import { assertPermission } from "@/lib/auth/policy";
 import { AppError, ConflictError, NotFoundError } from "@/lib/errors";
@@ -31,9 +32,8 @@ export type DistributionFilters = {
  * delivery nobody performed.
  */
 export const DISPATCH_ADAPTER = {
-  state: "NOT_CONFIGURED" as const,
   reason:
-    "No publishing transport is configured, so automated dispatch cannot be recorded. Record the delivery after it happens.",
+    "This action records a delivery that already happened. To have this system transmit a version itself, dispatch it to a destination with a publishing transport.",
 };
 
 const DISTRIBUTABLE_LIFECYCLES: MediaLifecycle[] = ["APPROVED", "PUBLISHED"];
@@ -145,7 +145,7 @@ export async function listDistributionOptions(ctx: AuthContext) {
 export async function getDistributionSummary(ctx: AuthContext) {
   assertPermission(ctx.membership.role, "distribution.read");
   const institutionId = ctx.institution.id;
-  const [destinationRows, recordRows, awaitingDistribution] = await Promise.all([
+  const [destinationRows, recordRows, awaitingDistribution, dispatchTargets] = await Promise.all([
     prisma.distributionDestination.groupBy({
       by: ["status"],
       where: { institutionId },
@@ -163,6 +163,10 @@ export async function getDistributionSummary(ctx: AuthContext) {
         distributionRecords: { none: {} },
       },
     }),
+    prisma.distributionDestination.findMany({
+      where: { institutionId, status: "ACTIVE" },
+      select: { name: true, transport: true, endpointUrl: true, credentialRef: true },
+    }),
   ]);
 
   const destinations = { total: 0, active: 0, disabled: 0 };
@@ -179,17 +183,26 @@ export async function getDistributionSummary(ctx: AuthContext) {
     if (row.state === "WITHDRAWN") records.withdrawn = row._count._all;
   }
 
+  const dispatchTargetsConfigured = dispatchTargets.filter(
+    (target) => resolveTransport(target).configured,
+  ).length;
+
   return {
     destinations,
     records,
     awaitingDistribution,
-    dispatchAdapter: DISPATCH_ADAPTER.state,
+    dispatchAdapter: dispatchTargetsConfigured > 0 ? "CONFIGURED" : "NOT_CONFIGURED",
+    dispatchTargetsConfigured,
   };
 }
 
 export async function createDestination(ctx: AuthContext, raw: Record<string, unknown>) {
   assertPermission(ctx.membership.role, "distribution.manage");
   const input = parseInput(distributionDestinationSchema, raw);
+  const transport = input.transport ?? "MANUAL";
+  // The endpoint host, never the full URL: a path or query string is not audit data.
+  const endpointHost =
+    transport === "HTTP_WEBHOOK" && input.endpointUrl ? new URL(input.endpointUrl).host : null;
 
   const clash = await prisma.distributionDestination.findFirst({
     where: {
@@ -213,6 +226,9 @@ export async function createDestination(ctx: AuthContext, raw: Record<string, un
           name: input.name,
           externalRef: input.externalRef ?? null,
           notes: input.notes ?? null,
+          transport,
+          endpointUrl: transport === "HTTP_WEBHOOK" ? (input.endpointUrl ?? null) : null,
+          credentialRef: transport === "HTTP_WEBHOOK" ? (input.credentialRef ?? null) : null,
           createdById: ctx.user.id,
         },
       });
@@ -232,6 +248,9 @@ export async function createDestination(ctx: AuthContext, raw: Record<string, un
         channel: destination.channel,
         externalRef: destination.externalRef,
         externalRefRecorded: destination.externalRef !== null,
+        transport: destination.transport,
+        endpointHost,
+        credentialRef: destination.credentialRef,
       },
     });
     return destination;

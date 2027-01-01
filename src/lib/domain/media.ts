@@ -76,6 +76,11 @@ export async function getMediaDetail(ctx: AuthContext, id: string) {
         orderBy: { createdAt: "desc" },
       },
       archives: { select: { id: true, title: true, referenceCode: true } },
+      postProductionRuns: {
+        select: { id: true, state: true, signedOffVersionNumber: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+      },
     },
   });
   if (!asset) return null;

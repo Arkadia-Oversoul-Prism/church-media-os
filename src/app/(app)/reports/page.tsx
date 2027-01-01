@@ -95,6 +95,60 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>
+          <CardHeader
+            title="Momentum"
+            description={`Each row is the window split into ${report.series.buckets.length} buckets, and the change from the window's first half to its second.`}
+          />
+          <CardBody className="space-y-5">
+            {report.series.measures.map((measure) => {
+              const peak = Math.max(1, ...measure.buckets);
+              return (
+                <div key={measure.key}>
+                  <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-xs text-ink-muted">{measure.label}</span>
+                    <span className="text-xs text-ink-muted">
+                      <span className="font-medium text-ink">{measure.total}</span> in window ·{" "}
+                      {measure.trend.direction === "UNKNOWN" ? (
+                        <span title="No observations in the window's first half, so the change has no baseline.">
+                          trend unknown
+                        </span>
+                      ) : (
+                        <span
+                          className={
+                            measure.trend.direction === "UP"
+                              ? "text-positive"
+                              : measure.trend.direction === "DOWN"
+                                ? "text-critical"
+                                : "text-ink-soft"
+                          }
+                        >
+                          {measure.trend.direction.toLowerCase()}{" "}
+                          {measure.trend.percentChange === null ? "" : `${measure.trend.percentChange > 0 ? "+" : ""}${measure.trend.percentChange}%`}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex h-8 items-end gap-1" aria-hidden>
+                    {measure.buckets.map((count, index) => (
+                      <div
+                        key={index}
+                        className="flex-1 rounded-t bg-brass/70"
+                        style={{ height: `${Math.max(2, (count / peak) * 100)}%` }}
+                        title={`${count} ${measure.unit}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            <p className="text-xs text-ink-soft">
+              A trend is the second half of the window against the first. Where the first half holds no
+              observations the change is undefined and reported as unknown rather than 0%.
+            </p>
+          </CardBody>
+        </Card>
+
+        <Card>
           <CardHeader title="Service production completion" description="Tasks completed per service in the window." />
           {report.services.length === 0 ? (
             <EmptyState

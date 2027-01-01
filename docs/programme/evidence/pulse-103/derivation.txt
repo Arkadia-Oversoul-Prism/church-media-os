@@ -1,0 +1,31 @@
+# Pulse 102 — Media OS: nine merged PRs were not on main
+
+Measured 2027-01-01T17:12:59Z in a fresh sandbox. Base main 93acb10fec9466e01aef5335882129c1b4e31717.
+
+## Ancestry proof (the composition is lossless by construction)
+
+$ git diff --stat origin/main c7b34c5
+(empty => main tree == #20 head tree)
+
+$ git merge-base --is-ancestor c7b34c5 02cea1d
+exit 0 => #20 content is inside the chain tip
+
+$ git merge-base origin/main 02cea1d
+df3dd60db075ccec4069420115932a6929fb193e
+
+$ git log --oneline origin/main..02cea1d
+02cea1d Media OS operational acceptance: one production lifecycle composed across the domains
+78059e7 Self-host the root layout fonts so the production build is deterministic
+9977ba7 Media OS domains 1-13 — the domain list becomes an executable contract
+eb494e0 Media OS domain 11 — reports gain a time series, so a number can be read as a trend
+1e78466 fix(mediaos): typecheck the guard's environment without casting to ProcessEnv
+598e29d feat(mediaos): a publishing transport, so domain 10 transmits instead of only recording
+01b60b2 feat(mediaos): post-production stage tracking and a version-bound review handoff (domain 8)
+8f25b66 test(mediaos): make the no-brief node discriminate
+17f0a50 feat(mediaos): production projects and briefs — domain 3
+90a95ec feat(mediaos): data protection — retention, subject export and erasure (domain 13)
+586bfa4 feat(mediaos): operational finance and costing — domain 12
+c7b34c5 fix(mediaos): restore the seven files the #19 merge resolution discarded
+
+$ git diff --stat 02cea1d   # after resolving both conflicts to the stack side
+(empty => composed tree IS the chain tip tree)

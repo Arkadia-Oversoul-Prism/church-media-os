@@ -5,16 +5,17 @@ import { AlertTriangle, Send } from "lucide-react";
 import { requirePageContext } from "@/lib/auth/context";
 import { can } from "@/lib/auth/policy";
 import {
-  DISPATCH_ADAPTER,
   getDistributionSummary,
   listAwaitingDistribution,
   listDestinations,
   listDistributionOptions,
   listDistributionRecords,
 } from "@/lib/domain/distribution";
+import { dispatchStatus, listDispatchAttempts } from "@/lib/domain/distribution-dispatch";
 import { formatDateTime, humanize } from "@/lib/format";
 import {
   createDestinationAction,
+  dispatchDistributionAction,
   recordDistributionAction,
   setDestinationStatusAction,
   withdrawDistributionAction,
@@ -53,13 +54,16 @@ export default async function DistributionPage({
     | EditorialChannel
     | "ALL";
 
-  const [summary, destinations, options, records, awaiting] = await Promise.all([
+  const [summary, destinations, options, records, awaiting, dispatch] = await Promise.all([
     getDistributionSummary(ctx),
     listDestinations(ctx),
     listDistributionOptions(ctx),
     listDistributionRecords(ctx, { state, channel }),
     listAwaitingDistribution(ctx),
+    dispatchStatus(ctx),
   ]);
+  const attempts = can(ctx.membership.role, "distribution.manage") ? await listDispatchAttempts(ctx) : [];
+  const dispatchable = dispatch.destinations.filter((destination) => destination.state === "CONFIGURED");
 
   const manage = can(ctx.membership.role, "distribution.manage");
   const timeZone = ctx.institution.timezone;
@@ -70,7 +74,7 @@ export default async function DistributionPage({
       <PageHeader
         eyebrow="Operations"
         title="Distribution"
-        description="Where approved media has been delivered. A delivery is recorded after it happens; this system does not transmit anything itself."
+        description="Where approved media has been delivered. A destination with a publishing transport can be dispatched to; everything else is recorded after the fact."
         meta={
           <>
             <Badge tone={summary.dispatchAdapter === "NOT_CONFIGURED" ? "caution" : "positive"}>
@@ -104,7 +108,7 @@ export default async function DistributionPage({
       </div>
 
       <div className="mt-4">
-        <Alert tone="info">{DISPATCH_ADAPTER.reason}</Alert>
+        <Alert tone="info">{dispatch.message}</Alert>
       </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -302,6 +306,82 @@ export default async function DistributionPage({
         </Card>
       ) : null}
 
+      {manage ? (
+        <Card className="mt-5">
+          <CardHeader
+            title="Dispatch a version"
+            description="This system signs the approved version and transmits it. A delivery is recorded only when the destination accepts it; a refusal is logged and records nothing."
+          />
+          <CardBody>
+            {dispatchable.length === 0 ? (
+              <p className="text-sm text-ink-muted">
+                No active destination has a working publishing transport. Add a webhook destination with an endpoint and
+                a signing credential before dispatching.
+              </p>
+            ) : options.assets.length === 0 ? (
+              <p className="text-sm text-ink-muted">
+                No approved media exists yet, so there is nothing that may be dispatched.
+              </p>
+            ) : (
+              <ActionForm action={dispatchDistributionAction} submitLabel="Dispatch" resetOnSuccess>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field label="Destination" htmlFor="dispatchDestinationId" required>
+                    <Select id="dispatchDestinationId" name="destinationId" required defaultValue="">
+                      <option value="" disabled>
+                        Choose a destination
+                      </option>
+                      {dispatchable.map((destination) => (
+                        <option key={destination.id} value={destination.id}>
+                          {destination.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field
+                    label="Media version"
+                    htmlFor="dispatchVersionBinding"
+                    required
+                    hint="Only approved or published media is listed."
+                  >
+                    <Select id="dispatchVersionBinding" name="versionBinding" required defaultValue="">
+                      <option value="" disabled>
+                        Choose a version
+                      </option>
+                      {options.assets.map((asset) => (
+                        <optgroup key={asset.id} label={`${asset.title} (${humanize(asset.lifecycle)})`}>
+                          {asset.versions.map((version) => (
+                            <option key={version.id} value={`${asset.id}:${version.id}`}>
+                              v{version.versionNumber} · {version.filename}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field
+                    label="Calendar entry"
+                    htmlFor="dispatchEditorialEntryId"
+                    hint="Optional: the planned slot this delivery fulfils."
+                  >
+                    <Select id="dispatchEditorialEntryId" name="editorialEntryId" defaultValue="">
+                      <option value="">Not linked</option>
+                      {options.entries.map((entry) => (
+                        <option key={entry.id} value={entry.id}>
+                          {humanize(entry.channel)} · {entry.title}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <Field label="Note" htmlFor="dispatchNote">
+                  <Textarea id="dispatchNote" name="note" maxLength={1000} rows={2} />
+                </Field>
+              </ActionForm>
+            )}
+          </CardBody>
+        </Card>
+      ) : null}
+
       <Card className="mt-5">
         <CardHeader
           title="Delivery records"
@@ -456,6 +536,76 @@ export default async function DistributionPage({
           )}
         </CardBody>
       </Card>
+
+      {manage ? (
+        <Card className="mt-5">
+          <CardHeader
+            title="Dispatch attempts"
+            description="Every transmission this system made, whether or not the destination accepted it."
+          />
+          <CardBody className="overflow-x-auto p-0">
+            {attempts.length === 0 ? (
+              <EmptyState
+                icon={<Send className="h-5 w-5" />}
+                title="Nothing has been dispatched yet"
+                description="A dispatch attempt appears here once this system transmits a version itself."
+              />
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line/70 text-left text-xs uppercase tracking-wide text-ink-soft">
+                    <th className="px-5 py-3">Version</th>
+                    <th className="px-5 py-3">Destination</th>
+                    <th className="px-5 py-3">State</th>
+                    <th className="px-5 py-3">Response</th>
+                    <th className="px-5 py-3">Attempts</th>
+                    <th className="px-5 py-3">Requested</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {attempts.map((attempt) => (
+                    <tr key={attempt.id} className="border-b border-line/40 last:border-0">
+                      <td className="px-5 py-3">
+                        <p className="font-medium text-forest">{attempt.mediaAsset.title}</p>
+                        <p className="text-xs text-ink-soft">
+                          v{attempt.mediaVersion.versionNumber} · {attempt.mediaVersion.filename}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3 text-ink-muted">
+                        {humanize(attempt.destination.channel)} · {attempt.destination.name}
+                      </td>
+                      <td className="px-5 py-3">
+                        <Badge
+                          tone={
+                            attempt.state === "SUCCEEDED"
+                              ? "positive"
+                              : attempt.state === "FAILED"
+                                ? "caution"
+                                : "neutral"
+                          }
+                        >
+                          {humanize(attempt.state)}
+                        </Badge>
+                      </td>
+                      <td className="px-5 py-3 text-ink-muted">
+                        {attempt.state === "SUCCEEDED"
+                          ? [attempt.httpStatus ? `HTTP ${attempt.httpStatus}` : null, attempt.remoteRef]
+                              .filter(Boolean)
+                              .join(" · ") || "accepted"
+                          : attempt.errorMessage ?? "in progress"}
+                      </td>
+                      <td className="px-5 py-3 text-ink-muted">{attempt.attemptCount}</td>
+                      <td className="px-5 py-3 text-xs text-ink-soft">
+                        {formatDateTime(attempt.createdAt, timeZone)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </CardBody>
+        </Card>
+      ) : null}
     </>
   );
 }
