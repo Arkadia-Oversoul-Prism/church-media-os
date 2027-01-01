@@ -11,6 +11,7 @@ import {
   Settings,
   Users,
   Video,
+  Wallet,
 } from "lucide-react";
 
 export type NavItem = {
@@ -49,6 +50,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Insight",
     items: [
       { href: "/reports", label: "Reports", shortLabel: "Reports", icon: BarChart3 },
+      { href: "/finance", label: "Finance", shortLabel: "Finance", icon: Wallet },
       { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
     ],
   },

@@ -177,24 +177,26 @@ model Institution {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  roles              Role[]
-  departments        Department[]
-  memberships        Membership[]
-  users              User[]
-  services           Service[]
-  tasks              ProductionTask[]
-  equipment          Equipment[]
-  volunteers         VolunteerProfile[]
-  mediaAssets        MediaAsset[]
-  mediaReviews       MediaReview[]
-  archives           ArchiveRecord[]
-  incidents          Incident[]
-  activity           ActivityEvent[]
-  equipmentCustodies EquipmentCustody[]
-  maintenanceRecords MaintenanceRecord[]
-  editorialEntries   EditorialEntry[]
+  roles                    Role[]
+  departments              Department[]
+  memberships              Membership[]
+  users                    User[]
+  services                 Service[]
+  tasks                    ProductionTask[]
+  equipment                Equipment[]
+  volunteers               VolunteerProfile[]
+  mediaAssets              MediaAsset[]
+  mediaReviews             MediaReview[]
+  archives                 ArchiveRecord[]
+  incidents                Incident[]
+  activity                 ActivityEvent[]
+  equipmentCustodies       EquipmentCustody[]
+  maintenanceRecords       MaintenanceRecord[]
+  editorialEntries         EditorialEntry[]
   distributionDestinations DistributionDestination[]
   distributionRecords      DistributionRecord[]
+  budgets                  Budget[]
+  costEntries              CostEntry[]
 }
 
 model User {
@@ -207,26 +209,29 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  activeInstitution Institution?        @relation(fields: [activeInstitutionId], references: [id], onDelete: SetNull)
-  memberships       Membership[]
-  volunteerProfiles VolunteerProfile[]
-  createdServices   Service[]           @relation("ServiceCreatedBy")
-  createdTasks      ProductionTask[]    @relation("TaskCreatedBy")
-  taskNotes         TaskNote[]
-  uploadedMedia     MediaAsset[]        @relation("MediaUploadedBy")
-  approvedMedia     MediaAsset[]        @relation("MediaApprovedBy")
-  mediaVersions     MediaVersion[]
-  mediaReviews      MediaReview[]       @relation("MediaReviewedBy")
-  createdArchives   ArchiveRecord[]
-  custodyEvents     EquipmentCustody[]  @relation("CustodyCheckedOutBy")
-  returnedCustody   EquipmentCustody[]  @relation("CustodyReturnedBy")
-  maintenance       MaintenanceRecord[]
-  reportedIncidents Incident[]
-  activityEvents    ActivityEvent[]
-  serviceNotes      ServiceNote[]
-  createdEditorialEntries EditorialEntry[] @relation("EditorialCreatedBy")
+  activeInstitution               Institution?              @relation(fields: [activeInstitutionId], references: [id], onDelete: SetNull)
+  memberships                     Membership[]
+  volunteerProfiles               VolunteerProfile[]
+  createdServices                 Service[]                 @relation("ServiceCreatedBy")
+  createdTasks                    ProductionTask[]          @relation("TaskCreatedBy")
+  taskNotes                       TaskNote[]
+  uploadedMedia                   MediaAsset[]              @relation("MediaUploadedBy")
+  approvedMedia                   MediaAsset[]              @relation("MediaApprovedBy")
+  mediaVersions                   MediaVersion[]
+  mediaReviews                    MediaReview[]             @relation("MediaReviewedBy")
+  createdArchives                 ArchiveRecord[]
+  custodyEvents                   EquipmentCustody[]        @relation("CustodyCheckedOutBy")
+  returnedCustody                 EquipmentCustody[]        @relation("CustodyReturnedBy")
+  maintenance                     MaintenanceRecord[]
+  reportedIncidents               Incident[]
+  activityEvents                  ActivityEvent[]
+  serviceNotes                    ServiceNote[]
+  createdEditorialEntries         EditorialEntry[]          @relation("EditorialCreatedBy")
   createdDistributionDestinations DistributionDestination[] @relation("DistributionDestinationCreatedBy")
   createdDistributionRecords      DistributionRecord[]      @relation("DistributionRecordedBy")
+  createdBudgets                  Budget[]                  @relation("BudgetCreatedBy")
+  createdBudgetLines              BudgetLine[]              @relation("BudgetLineCreatedBy")
+  recordedCostEntries             CostEntry[]               @relation("CostEntryRecordedBy")
 
   @@index([activeInstitutionId])
 }
@@ -258,11 +263,11 @@ model Membership {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  institution Institution      @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role        Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  department  Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  tasks       ProductionTask[] @relation("TaskAssignee")
+  institution      Institution      @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role             Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  tasks            ProductionTask[] @relation("TaskAssignee")
   editorialEntries EditorialEntry[] @relation("EditorialOwner")
 
   @@unique([institutionId, userId])
@@ -280,14 +285,16 @@ model Department {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  institution Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  memberships Membership[]
-  services    Service[]
-  tasks       ProductionTask[]
-  equipment   Equipment[]
-  volunteers  VolunteerProfile[]
-  media       MediaAsset[]
+  institution      Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  memberships      Membership[]
+  services         Service[]
+  tasks            ProductionTask[]
+  equipment        Equipment[]
+  volunteers       VolunteerProfile[]
+  media            MediaAsset[]
   editorialEntries EditorialEntry[]
+  budgets          Budget[]
+  costEntries      CostEntry[]
 
   @@unique([institutionId, slug])
   @@index([institutionId])
@@ -309,18 +316,19 @@ model Service {
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
-  institution  Institution         @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  department   Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  createdBy    User?               @relation("ServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  tasks        ProductionTask[]
-  assignments  ServiceAssignment[]
-  equipment    ServiceEquipment[]
-  media        MediaAsset[]
-  incidents    Incident[]
-  archives     ArchiveRecord[]
-  custody      EquipmentCustody[]
-  serviceNotes ServiceNote[]
+  institution      Institution         @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  department       Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  createdBy        User?               @relation("ServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  tasks            ProductionTask[]
+  assignments      ServiceAssignment[]
+  equipment        ServiceEquipment[]
+  media            MediaAsset[]
+  incidents        Incident[]
+  archives         ArchiveRecord[]
+  custody          EquipmentCustody[]
+  serviceNotes     ServiceNote[]
   editorialEntries EditorialEntry[]
+  costEntries      CostEntry[]
 
   @@index([institutionId, startsAt])
   @@index([institutionId, status])
@@ -369,6 +377,7 @@ model ProductionTask {
   assigneeVolunteer  VolunteerProfile? @relation(fields: [assigneeVolunteerId], references: [id], onDelete: SetNull)
   createdBy          User?             @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   notesHistory       TaskNote[]
+  costEntries        CostEntry[]
 
   @@index([institutionId, status])
   @@index([serviceId])
@@ -618,15 +627,15 @@ model MediaAsset {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  institution Institution     @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  service     Service?        @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  department  Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  uploadedBy  User            @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  approvedBy  User?           @relation("MediaApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
-  versions    MediaVersion[]
-  reviews     MediaReview[]
-  archives    ArchiveRecord[]
-  editorialEntries EditorialEntry[]
+  institution         Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  service             Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  uploadedBy          User                 @relation("MediaUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  approvedBy          User?                @relation("MediaApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  versions            MediaVersion[]
+  reviews             MediaReview[]
+  archives            ArchiveRecord[]
+  editorialEntries    EditorialEntry[]
   distributionRecords DistributionRecord[]
 
   @@index([institutionId, lifecycle])
@@ -649,9 +658,9 @@ model MediaVersion {
   createdById   String   @db.Uuid
   createdAt     DateTime @default(now())
 
-  mediaAsset MediaAsset    @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
-  createdBy  User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
-  reviews    MediaReview[]
+  mediaAsset          MediaAsset           @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  createdBy           User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  reviews             MediaReview[]
   distributionRecords DistributionRecord[]
 
   @@unique([mediaAssetId, versionNumber])
@@ -732,32 +741,33 @@ model ActivityEvent {
 }
 
 model EditorialEntry {
-  id                String          @id @default(uuid()) @db.Uuid
-  institutionId     String          @db.Uuid
-  departmentId      String?         @db.Uuid
-  serviceId         String?         @db.Uuid
-  mediaAssetId      String?         @db.Uuid
-  ownerMembershipId String?         @db.Uuid
+  id                String           @id @default(uuid()) @db.Uuid
+  institutionId     String           @db.Uuid
+  departmentId      String?          @db.Uuid
+  serviceId         String?          @db.Uuid
+  mediaAssetId      String?          @db.Uuid
+  ownerMembershipId String?          @db.Uuid
   title             String
   brief             String?
   channel           EditorialChannel
-  status            EditorialStatus @default(PLANNED)
+  status            EditorialStatus  @default(PLANNED)
   scheduledFor      DateTime?
   publishedAt       DateTime?
   cancelledAt       DateTime?
   decisionNote      String?
-  createdById       String          @db.Uuid
-  isDemo            Boolean         @default(false)
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
+  createdById       String           @db.Uuid
+  isDemo            Boolean          @default(false)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
-  institution     Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  department      Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  service         Service?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  mediaAsset      MediaAsset?  @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
-  ownerMembership Membership?  @relation("EditorialOwner", fields: [ownerMembershipId], references: [id], onDelete: SetNull)
-  createdBy       User         @relation("EditorialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  institution         Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  department          Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  service             Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  mediaAsset          MediaAsset?          @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  ownerMembership     Membership?          @relation("EditorialOwner", fields: [ownerMembershipId], references: [id], onDelete: SetNull)
+  createdBy           User                 @relation("EditorialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   distributionRecords DistributionRecord[]
+  costEntries         CostEntry[]
 
   @@unique([institutionId, channel, scheduledFor])
   @@index([institutionId, scheduledFor])
@@ -799,8 +809,8 @@ model DistributionDestination {
   createdAt     DateTime                      @default(now())
   updatedAt     DateTime                      @updatedAt
 
-  institution Institution            @relation(fields: [institutionId], references: [id], onDelete: Cascade)
-  createdBy   User                   @relation("DistributionDestinationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  institution Institution          @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  createdBy   User                 @relation("DistributionDestinationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   records     DistributionRecord[]
 
   @@unique([institutionId, channel, name])
@@ -810,12 +820,12 @@ model DistributionDestination {
 /// One delivery of one media version to one destination. The unique pair is the
 /// authority against recording the same delivery twice; a re-publish is a new version.
 model DistributionRecord {
-  id               String                 @id @default(uuid()) @db.Uuid
-  institutionId    String                 @db.Uuid
-  destinationId    String                 @db.Uuid
-  mediaAssetId     String                 @db.Uuid
-  mediaVersionId   String                 @db.Uuid
-  editorialEntryId String?                @db.Uuid
+  id               String                  @id @default(uuid()) @db.Uuid
+  institutionId    String                  @db.Uuid
+  destinationId    String                  @db.Uuid
+  mediaAssetId     String                  @db.Uuid
+  mediaVersionId   String                  @db.Uuid
+  editorialEntryId String?                 @db.Uuid
   deliveryMode     DeliveryMode
   state            DistributionRecordState @default(RECORDED)
   evidenceRef      String?
@@ -823,20 +833,146 @@ model DistributionRecord {
   deliveredAt      DateTime?
   withdrawnAt      DateTime?
   withdrawalReason String?
-  recordedById     String                 @db.Uuid
-  isDemo           Boolean                @default(false)
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
+  recordedById     String                  @db.Uuid
+  isDemo           Boolean                 @default(false)
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
 
-  institution    Institution            @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  institution    Institution             @relation(fields: [institutionId], references: [id], onDelete: Cascade)
   destination    DistributionDestination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
   mediaAsset     MediaAsset              @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
   mediaVersion   MediaVersion            @relation(fields: [mediaVersionId], references: [id], onDelete: Restrict)
-  editorialEntry EditorialEntry?          @relation(fields: [editorialEntryId], references: [id], onDelete: SetNull)
+  editorialEntry EditorialEntry?         @relation(fields: [editorialEntryId], references: [id], onDelete: SetNull)
   recordedBy     User                    @relation("DistributionRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
 
   @@unique([destinationId, mediaVersionId])
   @@index([institutionId, state])
   @@index([institutionId, deliveredAt])
   @@index([mediaAssetId])
+}
+
+// ---------------------------------------------------------------------------
+// Operational finance and costing (directive deliverable 2, domain 12).
+//
+// Money is stored as integer minor units in one currency: the institution's.
+// A budget fixes its currency at creation and a cost entry snapshots it, so no
+// total is ever summed across currencies. A forecast (`ESTIMATE`) and an actual
+// (`PRIMARY`, `RECONSTRUCTED`) are stored in the same table but are reported
+// separately and are never blended into one "spend" figure. Nothing is ever
+// deleted: a wrong entry is voided with a reason and stays readable.
+// ---------------------------------------------------------------------------
+
+enum BudgetState {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum CostCategory {
+  PRODUCTION
+  EQUIPMENT
+  SOFTWARE
+  TRAVEL
+  VENUE
+  CONSUMABLES
+  PROFESSIONAL_SERVICES
+  OTHER
+}
+
+/// PRIMARY = observed on a source document at the time it was incurred.
+/// RECONSTRUCTED = rebuilt later from other records; the source is named in `reference`.
+/// ESTIMATE = a forecast or an approximation, never an actual.
+enum CostProvenance {
+  PRIMARY
+  RECONSTRUCTED
+  ESTIMATE
+}
+
+enum CostEntryState {
+  RECORDED
+  VOIDED
+}
+
+model Budget {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  departmentId  String?     @db.Uuid
+  name          String
+  state         BudgetState @default(DRAFT)
+  currency      String
+  periodStart   DateTime
+  periodEnd     DateTime
+  notes         String?
+  activatedAt   DateTime?
+  closedAt      DateTime?
+  createdById   String      @db.Uuid
+  isDemo        Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  institution Institution  @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  department  Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  createdBy   User         @relation("BudgetCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  lines       BudgetLine[]
+
+  @@unique([institutionId, name, periodStart])
+  @@index([institutionId, state])
+  @@index([departmentId])
+}
+
+model BudgetLine {
+  id           String       @id @default(uuid()) @db.Uuid
+  budgetId     String       @db.Uuid
+  category     CostCategory
+  description  String
+  plannedMinor BigInt
+  notes        String?
+  createdById  String       @db.Uuid
+  isDemo       Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  budget      Budget      @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation("BudgetLineCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  costEntries CostEntry[]
+
+  @@index([budgetId, category])
+}
+
+model CostEntry {
+  id               String         @id @default(uuid()) @db.Uuid
+  institutionId    String         @db.Uuid
+  budgetLineId     String?        @db.Uuid
+  departmentId     String?        @db.Uuid
+  serviceId        String?        @db.Uuid
+  productionTaskId String?        @db.Uuid
+  editorialEntryId String?        @db.Uuid
+  category         CostCategory
+  amountMinor      BigInt
+  currency         String
+  incurredOn       DateTime
+  provenance       CostProvenance
+  state            CostEntryState @default(RECORDED)
+  vendor           String?
+  reference        String?
+  note             String?
+  voidedAt         DateTime?
+  voidReason       String?
+  recordedById     String         @db.Uuid
+  isDemo           Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  institution    Institution     @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  budgetLine     BudgetLine?     @relation(fields: [budgetLineId], references: [id], onDelete: SetNull)
+  department     Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  service        Service?        @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  productionTask ProductionTask? @relation(fields: [productionTaskId], references: [id], onDelete: SetNull)
+  editorialEntry EditorialEntry? @relation(fields: [editorialEntryId], references: [id], onDelete: SetNull)
+  recordedBy     User            @relation("CostEntryRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([institutionId, incurredOn])
+  @@index([institutionId, state])
+  @@index([budgetLineId])
+  @@index([serviceId])
 }
