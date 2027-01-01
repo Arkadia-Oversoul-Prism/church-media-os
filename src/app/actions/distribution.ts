@@ -11,6 +11,7 @@ import {
   setDestinationStatus,
   withdrawDistribution,
 } from "@/lib/domain/distribution";
+import { dispatchDistribution } from "@/lib/domain/distribution-dispatch";
 
 function revalidateDistribution() {
   revalidatePath("/distribution");
@@ -68,6 +69,18 @@ export async function recordDistributionAction(_state: ActionState, formData: Fo
     const record = await recordDistribution(ctx, splitVersionBinding(formDataToObject(formData)));
     revalidateDistribution();
     return { message: "Delivery recorded.", id: record.id };
+  });
+}
+
+export async function dispatchDistributionAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return runAction(async () => {
+    const ctx = await requireActionContext();
+    const record = await dispatchDistribution(ctx, splitVersionBinding(formDataToObject(formData)));
+    revalidateDistribution();
+    return { message: "Dispatch accepted by the destination.", id: record.id };
   });
 }
 

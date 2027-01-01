@@ -17,6 +17,20 @@ export async function findTask(ctx: AuthContext, id: string) {
   return task;
 }
 
+export async function findProject(ctx: AuthContext, id: string) {
+  const project = await prisma.project.findFirst({ where: { id, institutionId: ctx.institution.id } });
+  if (!project) throw new NotFoundError("Project not found.");
+  return project;
+}
+
+export async function findDeliverable(ctx: AuthContext, id: string) {
+  const deliverable = await prisma.projectDeliverable.findFirst({
+    where: { id, institutionId: ctx.institution.id },
+  });
+  if (!deliverable) throw new NotFoundError("Deliverable not found.");
+  return deliverable;
+}
+
 export async function findEquipment(ctx: AuthContext, id: string) {
   const equipment = await prisma.equipment.findFirst({ where: { id, institutionId: ctx.institution.id } });
   if (!equipment) throw new NotFoundError("Equipment not found.");
@@ -38,6 +52,12 @@ export async function findEditorialEntry(ctx: AuthContext, id: string) {
   });
   if (!entry) throw new NotFoundError("Calendar entry not found.");
   return entry;
+}
+
+export async function findPostProductionRun(ctx: AuthContext, id: string) {
+  const run = await prisma.postProductionRun.findFirst({ where: { id, institutionId: ctx.institution.id } });
+  if (!run) throw new NotFoundError("Post-production run not found.");
+  return run;
 }
 
 export async function findMediaAsset(ctx: AuthContext, id: string) {

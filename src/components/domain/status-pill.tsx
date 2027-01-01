@@ -2,6 +2,12 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 
 const MAP: Record<string, { label: string; tone: BadgeTone }> = {
   PLANNED: { label: "Planned", tone: "neutral" },
+  DRAFT: { label: "Draft", tone: "muted" },
+  IN_PRODUCTION: { label: "In production", tone: "info" },
+  IN_REVIEW: { label: "In review", tone: "brass" },
+  COMPLETE: { label: "Complete", tone: "positive" },
+  DELIVERED: { label: "Delivered", tone: "info" },
+  ACCEPTED: { label: "Accepted", tone: "positive" },
   PREPARING: { label: "Preparing", tone: "brass" },
   IN_PROGRESS: { label: "In progress", tone: "info" },
   COMPLETED: { label: "Completed", tone: "positive" },
@@ -51,6 +57,18 @@ const MAP: Record<string, { label: string; tone: BadgeTone }> = {
   DEPARTMENT_LEAD: { label: "Department Lead", tone: "brass" },
   VOLUNTEER: { label: "Volunteer", tone: "neutral" },
   VIEWER: { label: "Viewer", tone: "muted" },
+  STALE: { label: "Out of date", tone: "caution" },
+  PENDING: { label: "Pending", tone: "neutral" },
+  ABANDONED: { label: "Abandoned", tone: "muted" },
+  INGEST: { label: "Ingest", tone: "neutral" },
+  EDIT: { label: "Edit", tone: "neutral" },
+  GRAPHICS: { label: "Graphics", tone: "neutral" },
+  COLOR: { label: "Colour", tone: "neutral" },
+  AUDIO_MIX: { label: "Audio mix", tone: "neutral" },
+  FINISH: { label: "Finish", tone: "info" },
+  QUALITY_CHECK: { label: "Quality control", tone: "brass" },
+  RECEIVED: { label: "Received", tone: "caution" },
+  REFUSED: { label: "Refused", tone: "critical" },
 };
 
 export function StatusPill({ value, className = "" }: { value: string; className?: string }) {
