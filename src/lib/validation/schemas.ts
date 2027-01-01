@@ -18,6 +18,9 @@ import {
   MediaLifecycle,
   MediaType,
   MembershipStatus,
+  ProjectDeliverableKind,
+  ProjectDeliverableState,
+  ProjectStatus,
   RetentionClass,
   RoleKey,
   ServiceStatus,
@@ -614,4 +617,83 @@ export const dataSubjectDecisionSchema = z
 
 export const completeDataSubjectRequestSchema = z
   .object({ requestId: requiredUuid })
+  .strict();
+
+// --- Production projects and briefs (domain 3) -----------------------------
+
+export const projectCreateSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(2, "Enter a project code of at least 2 characters.")
+      .max(24, "Use 24 characters or fewer.")
+      .regex(/^[A-Za-z0-9][A-Za-z0-9-]*$/, "Use letters, numbers and hyphens only."),
+    title: text(160),
+    summary: optionalText(2000),
+    departmentId: optionalUuid,
+    ownerMembershipId: optionalUuid,
+    startsAt: optionalDateString,
+    dueAt: optionalDateString,
+  })
+  .strict()
+  .refine((value) => !value.startsAt || !value.dueAt || value.dueAt >= value.startsAt, {
+    message: "The due date cannot be before the start date.",
+    path: ["dueAt"],
+  });
+
+export const projectUpdateSchema = z
+  .object({
+    projectId: requiredUuid,
+    title: text(160),
+    summary: optionalText(2000),
+    ownerMembershipId: optionalUuid,
+    startsAt: optionalDateString,
+    dueAt: optionalDateString,
+  })
+  .strict()
+  .refine((value) => !value.startsAt || !value.dueAt || value.dueAt >= value.startsAt, {
+    message: "The due date cannot be before the start date.",
+    path: ["dueAt"],
+  });
+
+export const projectBriefSchema = z
+  .object({
+    projectId: requiredUuid,
+    objective: text(1000),
+    audience: text(400),
+    keyMessage: text(400),
+    constraints: optionalText(2000),
+    references: optionalText(2000),
+  })
+  .strict();
+
+export const projectDeliverableSchema = z
+  .object({
+    projectId: requiredUuid,
+    kind: z.nativeEnum(ProjectDeliverableKind),
+    title: text(160),
+    quantity: z.preprocess(
+      (value) => (value === "" || value === null || value === undefined ? 1 : Number(value)),
+      z.number().int().min(1, "At least one.").max(1000),
+    ),
+    dueAt: optionalDateString,
+  })
+  .strict();
+
+export const projectDeliverableTransitionSchema = z
+  .object({
+    deliverableId: requiredUuid,
+    to: z.nativeEnum(ProjectDeliverableState),
+    mediaAssetId: optionalUuid,
+    deliveryNote: optionalText(1000),
+  })
+  .strict();
+
+export const projectTransitionSchema = z
+  .object({
+    projectId: requiredUuid,
+    to: z.nativeEnum(ProjectStatus),
+    reason: optionalText(1000),
+  })
   .strict();

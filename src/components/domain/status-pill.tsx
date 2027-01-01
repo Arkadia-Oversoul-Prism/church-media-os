@@ -2,6 +2,12 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 
 const MAP: Record<string, { label: string; tone: BadgeTone }> = {
   PLANNED: { label: "Planned", tone: "neutral" },
+  DRAFT: { label: "Draft", tone: "muted" },
+  IN_PRODUCTION: { label: "In production", tone: "info" },
+  IN_REVIEW: { label: "In review", tone: "brass" },
+  COMPLETE: { label: "Complete", tone: "positive" },
+  DELIVERED: { label: "Delivered", tone: "info" },
+  ACCEPTED: { label: "Accepted", tone: "positive" },
   PREPARING: { label: "Preparing", tone: "brass" },
   IN_PROGRESS: { label: "In progress", tone: "info" },
   COMPLETED: { label: "Completed", tone: "positive" },

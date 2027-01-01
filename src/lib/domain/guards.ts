@@ -17,6 +17,20 @@ export async function findTask(ctx: AuthContext, id: string) {
   return task;
 }
 
+export async function findProject(ctx: AuthContext, id: string) {
+  const project = await prisma.project.findFirst({ where: { id, institutionId: ctx.institution.id } });
+  if (!project) throw new NotFoundError("Project not found.");
+  return project;
+}
+
+export async function findDeliverable(ctx: AuthContext, id: string) {
+  const deliverable = await prisma.projectDeliverable.findFirst({
+    where: { id, institutionId: ctx.institution.id },
+  });
+  if (!deliverable) throw new NotFoundError("Deliverable not found.");
+  return deliverable;
+}
+
 export async function findEquipment(ctx: AuthContext, id: string) {
   const equipment = await prisma.equipment.findFirst({ where: { id, institutionId: ctx.institution.id } });
   if (!equipment) throw new NotFoundError("Equipment not found.");
