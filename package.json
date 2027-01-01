@@ -20,7 +20,9 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "smoke": "node scripts/smoke.mjs",
-    "db:verify-demo": "tsx scripts/verify-demo-seed.ts"
+    "db:verify-demo": "tsx scripts/verify-demo-seed.ts",
+    "test:acceptance": "vitest run tests/acceptance",
+    "acceptance:report": "tsx tests/acceptance/report.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
