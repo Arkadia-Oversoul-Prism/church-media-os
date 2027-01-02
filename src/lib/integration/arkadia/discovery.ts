@@ -18,7 +18,11 @@ import {
   ARKADIA_PRODUCT_ID,
   type ArkadiaInstallationState,
 } from "./contract";
-import type { ArkadiaPlatformClient, ArkadiaWorkspaceMembership } from "./client";
+import type {
+  ArkadiaPlatformClient,
+  ArkadiaWorkspaceMembership,
+  ArkadiaWorkspaceType,
+} from "./client";
 import type { ArkadiaFailureCode, ArkadiaResult } from "./failures";
 
 /** Product-side failure codes, distinct from platform failures so operators can tell them apart. */
@@ -40,7 +44,7 @@ export type ProductMembership = {
 
 export type DiscoveredWorkspace = {
   workspace_id: string;
-  workspace_type: "PERSONAL" | "ORGANISATION";
+  workspace_type: ArkadiaWorkspaceType;
   display_name: string;
   lifecycle: string;
   caller_role: string;
@@ -192,11 +196,14 @@ export async function discover(
 
   // Personal workspaces are surfaced for completeness with no installation: a
   // product cannot be installed to a personal workspace under CONTRACT-02 §5.4.
+  // A workspace whose type the platform did not declare lands here too, reported
+  // as `UNKNOWN` rather than relabelled `PERSONAL`: the installation read is the
+  // only installation-bearing path, and an unagreed type must not reach it.
   for (const workspace of workspaces.data) {
     if (workspace.workspace_type === "ORGANISATION") continue;
     discovered.push({
       workspace_id: workspace.workspace_id,
-      workspace_type: "PERSONAL",
+      workspace_type: workspace.workspace_type,
       display_name: workspace.display_name,
       lifecycle: workspace.lifecycle,
       caller_role: workspace.caller_role,

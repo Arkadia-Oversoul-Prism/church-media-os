@@ -41,9 +41,17 @@ export type ArkadiaClaimIdentity = {
   email_verified: boolean;
 };
 
+/**
+ * A workspace type the platform declared, or `UNKNOWN` when it declared one
+ * neither side has agreed to. `UNKNOWN` is a reported answer, never a bucket to
+ * reclassify: inferring ORGANISATION from an absent or foreign value would widen
+ * the integration surface on a predicate the platform never made (§9).
+ */
+export type ArkadiaWorkspaceType = "PERSONAL" | "ORGANISATION" | "UNKNOWN";
+
 export type ArkadiaWorkspaceMembership = {
   workspace_id: string;
-  workspace_type: "PERSONAL" | "ORGANISATION";
+  workspace_type: ArkadiaWorkspaceType;
   display_name: string;
   lifecycle: string;
   caller_role: string;
@@ -139,6 +147,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function asString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/** Reads a declared workspace type and reports anything else as unrecognised. */
+function asWorkspaceType(value: unknown): ArkadiaWorkspaceType {
+  return value === "PERSONAL" || value === "ORGANISATION" ? value : "UNKNOWN";
 }
 
 /**
@@ -279,7 +292,7 @@ export class ArkadiaPlatformClient {
       const membership = isRecord(item.membership) ? item.membership : {};
       workspaces.push({
         workspace_id: workspaceId,
-        workspace_type: item.workspace_type === "PERSONAL" ? "PERSONAL" : "ORGANISATION",
+        workspace_type: asWorkspaceType(item.workspace_type),
         display_name: asString(item.display_name) ?? "",
         lifecycle: asString(item.lifecycle) ?? "UNKNOWN",
         caller_role: asString(membership.role) ?? "UNKNOWN",
