@@ -407,6 +407,66 @@ describe("Arkadia discovery", () => {
     expect(JSON.stringify(outcome)).not.toContain('"installation":null');
   });
 
+  it("never promotes a workspace whose type the platform did not declare", async () => {
+    // The platform would answer an installation read for any id it serves, so an
+    // undeclared type must never reach that read: eligibility is inferred only
+    // from a type the platform actually declared (CONTRACT-02 §9).
+    const server = await platform({
+      [`${PLATFORM}/me`]: (res) => json(res, 200, IDENTITY),
+      [`${PLATFORM}/me/workspaces`]: (res) =>
+        json(
+          res,
+          200,
+          workspaces([
+            // No `workspace_type` at all.
+            {
+              id: "ws-undeclared",
+              display_name: "Undeclared",
+              lifecycle: "ACTIVE",
+              membership: { role: "MEMBER", status: "ACTIVE" },
+            },
+            // A type neither side has agreed to (a future/foreign value).
+            organisationWorkspace("ws-renamed", { workspace_type: "TEAM" }),
+            // Control: a declared personal workspace stays personal.
+            organisationWorkspace("ws-personal", { workspace_type: "PERSONAL" }),
+          ]),
+        ),
+      [`${PLATFORM}/organisation-workspaces/ws-undeclared/product-installations/church-media-os`]: (res) =>
+        json(res, 200, {
+          installation: { id: "inst-undeclared", product_id: "church-media-os", state: "ENABLED" },
+          contract_version: "1",
+        }),
+      [`${PLATFORM}/organisation-workspaces/ws-renamed/product-installations/church-media-os`]: (res) =>
+        json(res, 200, {
+          installation: { id: "inst-renamed", product_id: "church-media-os", state: "ENABLED" },
+          contract_version: "1",
+        }),
+    });
+
+    const outcome = await discover(dependencies(server), TOKEN);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+
+    const byId = Object.fromEntries(outcome.data.workspaces.map((item) => [item.workspace_id, item]));
+
+    expect(byId["ws-undeclared"].integrated).toBe(false);
+    expect(byId["ws-undeclared"].installation).toBeNull();
+    expect(byId["ws-renamed"].integrated).toBe(false);
+    expect(byId["ws-renamed"].installation).toBeNull();
+
+    // The answer is reported, not invented: an unagreed type is surfaced as such.
+    expect(byId["ws-undeclared"].workspace_type).toBe("UNKNOWN");
+    expect(byId["ws-renamed"].workspace_type).toBe("UNKNOWN");
+
+    // No installation read may be issued for a workspace whose type is undeclared.
+    const reads = server.requests.map((request) => request.path);
+    expect(reads.filter((path) => path.includes("ws-undeclared"))).toHaveLength(0);
+    expect(reads.filter((path) => path.includes("ws-renamed"))).toHaveLength(0);
+
+    expect(byId["ws-personal"].workspace_type).toBe("PERSONAL");
+    expect(byId["ws-personal"].integrated).toBe(false);
+  });
+
   it("announces truncation instead of silently dropping workspaces", async () => {
     const many = Array.from({ length: 26 }, (_, index) => organisationWorkspace(`ws-${index}`));
     const routes: Record<string, Route> = {
