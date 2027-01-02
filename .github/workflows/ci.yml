@@ -80,3 +80,25 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      # A build that cannot name the commit it was built from makes every
+      # source-to-runtime claim unprovable. This step serves the artefact that was
+      # just built and asserts, over real HTTP, that it reports the exact commit —
+      # so the revision probe is proven against a running server rather than only
+      # in-process. `RENDER_GIT_COMMIT` is supplied deliberately: it is the variable
+      # a real Render deployment injects, so the probe is exercised the way a
+      # deployment exercises it instead of with a test-only name.
+      - name: Verify the revision probe serves the exact built commit
+        env:
+          APP_URL: http://127.0.0.1:3000
+          RENDER_GIT_COMMIT: ${{ github.sha }}
+        run: |
+          npm start &
+          server_pid=$!
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null "${APP_URL}/api/version"; then break; fi
+            sleep 2
+          done
+          node scripts/smoke.mjs
+          kill "${server_pid}" || true
+

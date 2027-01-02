@@ -3,7 +3,7 @@ import path from "node:path";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 
-type Step = { name?: string; run?: string };
+type Step = { name?: string; run?: string; env?: Record<string, string> };
 type Job = {
   services?: Record<string, { image?: string; env?: Record<string, string> }>;
   env?: Record<string, string>;
@@ -82,6 +82,39 @@ describe("CI verification job supplies the database its tests need", () => {
     // tests/unit/database-safety.test.ts red. The test database name already
     // contains "church_media_os", so no expectation is needed here.
     expect(job.env?.EXPECTED_DB_NAME).toBeUndefined();
+  });
+});
+
+describe("the built artefact proves it can name the commit serving it", () => {
+  const smokeIndex = job.steps.findIndex((step) => /scripts\/smoke\.mjs/.test(step.run ?? ""));
+  const smokeStep = job.steps[smokeIndex];
+
+  it("serves the build and runs the smoke check in CI at all", () => {
+    // Without this step the smoke script is a local convenience and the revision
+    // probe is proven only in-process, never over the surface a deployment serves.
+    expect(smokeIndex, "no CI step runs scripts/smoke.mjs").toBeGreaterThan(-1);
+    expect(smokeStep.run).toMatch(/npm start/);
+    expect(smokeStep.run).toMatch(/node scripts\/smoke\.mjs/);
+  });
+
+  it("runs the smoke check after the production build it exercises", () => {
+    const build = indexOfRun(/npm run build/);
+    expect(build, "production build step missing").toBeGreaterThan(-1);
+    expect(smokeIndex).toBeGreaterThan(build);
+  });
+
+  it("supplies the revision through the variable a real Render deployment injects", () => {
+    expect(smokeStep.env?.RENDER_GIT_COMMIT).toBe("${{ github.sha }}");
+  });
+
+  // Negative control: the assertion inside the smoke script is only meaningful if
+  // an unconfigured process is reported as unobservable rather than smoothed into a
+  // revision. Proving that on the pure resolver keeps this control offline.
+  it("would report a process with no revision as unobservable", async () => {
+    const { resolveRevisionIdentity } = await import("@/lib/integration/arkadia/revision");
+    const identity = resolveRevisionIdentity(() => undefined);
+    expect(identity.metadata_present).toBe(false);
+    expect(identity.source_revision).toBe("unknown");
   });
 });
 
